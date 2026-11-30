@@ -1,23 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "nf-amr pipeline - params.readsets schema",
-  "description": "Schema for the file provided with params.readsets",
+  "title": "amr-tools samplesheet",
+  "description": "Samplesheet given with --input (CSV, TSV, JSON or YAML): one row per sample, read by INPUT_SAMPLES",
   "type": "array",
   "items": {
     "type": "object",
     "properties": {
-      "sample_id": {
+      "id": {
         "type": "string",
         "pattern": "^\\S+$",
-        "errorMessage": "Identifier for the sample the readset belong to, by default equal to readset_id",
-        "meta": "sample_id"
+        "errorMessage": "The sample id must be given and cannot contain spaces",
+        "meta": "id"
       },
       "reads_long": {
         "type": "string",
         "format": "file-path",
         "exists": true,
-        "pattern": "^\\S+\\.(bam|fastq\\.gz|fq\\.gz)$",
-        "errorMessage": "Wrong path provided (cannot contain spaces and must end with .bam, .fastq.gz or .fq.gz)",
+        "pattern": "^\\S+\\.(bam|cram|fastq\\.gz|fq\\.gz)$",
+        "errorMessage": "Wrong path provided (cannot contain spaces and must end with .bam, .cram, .fastq.gz or .fq.gz)",
         "meta": "reads_long"
       },
       "reads_short_1": {
@@ -52,10 +52,10 @@
         "description": "Path of the info folder of genome_fasta (assembler.json, topology.json: the topology of the contigs given by the assembler), as published in genomes/ by the assembly pipelines",
         "meta": "genome_info"
       }
-
-    }
+    },
+    "required": ["id"]
   },
-	"allOf": [
-	  {"uniqueEntries": ["sample_id"]}
-	]
+  "allOf": [
+    {"uniqueEntries": ["id"]}
+  ]
 }

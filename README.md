@@ -53,7 +53,7 @@ To assemble and annotate reads (the sample id is taken from the file names):
 nextflow run pradosj/amr-tools --reads.ont='ont/*.fastq.gz' --reads.illumina='illumina/*_R{1,2}.fastq.gz' --assembler.name=hybrid_unicycler
 ```
 
-Inputs can also be given with a samplesheet: `--csv samples.csv` (columns `sample_id`, `reads_long`, `reads_short_1`, `reads_short_2`, `genome_fasta`, `genome_info`: the info folder of `genome_fasta`, `assembler.json` and `topology.json`, as published in `genomes/`).
+Inputs can also be given with a samplesheet: `--input samples.csv` (CSV, TSV, JSON or YAML; columns `id`, `reads_long`, `reads_short_1`, `reads_short_2`, `genome_fasta`, `genome_info`: the info folder of `genome_fasta`, `assembler.json` and `topology.json`, as published in `genomes/`). The samples of each run are written to `results/samplesheet.csv` (the files found from `--reads` and `--genomes` included): give it with `--input` to run the same samples again.
 ONT reads can be given as FASTQ, BAM or CRAM files.
 
 Main options:

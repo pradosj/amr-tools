@@ -3,6 +3,7 @@ nextflow.enable.types = true
 
 include { SAMTOOLS_FASTQ as ONT_BAM_TO_FASTQ } from './modules/aln/samtools/fastq'
 include { GZIP_UNZ                           } from './modules/io/gzip/unz'
+include { samplesheetToList                  } from 'plugin/nf-schema'
 
 record ReadsParams {
 	ont: String?
@@ -211,6 +212,149 @@ workflow INPUT_GENOMES {
 }
 
 
+// Input files of a sample: a row of the samplesheet (see assets/samplesheet_schema.json)
+record Sample {
+	id: String
+	reads_long: Path?       // ONT reads: FASTQ (gzipped), BAM or CRAM
+	reads_short_1: Path?    // Illumina reads: R1, or single-end reads
+	reads_short_2: Path?    // R2, null for single-end reads
+	genome_fasta: Path?     // FASTA of the genome (its assembly): the sample is not assembled
+	genome_info: Path?      // info folder of genome_fasta (assembler.json, topology.json)
+}
 
+def samplePart(id: String, reads_long: Path?, reads_short_1: Path?, reads_short_2: Path?, genome_fasta: Path?, genome_info: Path?) -> Sample {
+	return record(id: id, reads_long: reads_long, reads_short_1: reads_short_1, reads_short_2: reads_short_2, genome_fasta: genome_fasta, genome_info: genome_info)
+}
 
+// The file given for a field of a sample: each input file must be given only once
+def uniqueFile(id: String, field: String, files: List<Path>) -> Path? {
+	if (files.size() > 1)
+		error("Sample ${id}: several files given for ${field}: ${files}")
+	return files.isEmpty() ? null : files.first()
+}
 
+// Merge the parts of a sample (records with the fields of Sample) found in the different input patterns
+def mergeSample(id: String, parts: List<Record>) -> Sample {
+	return record(
+		id: id,
+		reads_long: uniqueFile(id, 'reads_long', parts.collect({ p -> p.reads_long as Path }).findAll({ f -> f }).toList()),
+		reads_short_1: uniqueFile(id, 'reads_short_1', parts.collect({ p -> p.reads_short_1 as Path }).findAll({ f -> f }).toList()),
+		reads_short_2: uniqueFile(id, 'reads_short_2', parts.collect({ p -> p.reads_short_2 as Path }).findAll({ f -> f }).toList()),
+		genome_fasta: uniqueFile(id, 'genome_fasta', parts.collect({ p -> p.genome_fasta as Path }).findAll({ f -> f }).toList()),
+		genome_info: uniqueFile(id, 'genome_info', parts.collect({ p -> p.genome_info as Path }).findAll({ f -> f }).toList())
+	)
+}
+
+// Sample from a row of the samplesheet (the meta map of nf-schema)
+def sampleFromRow(row: Map) -> Sample {
+	return samplePart(
+		row.id as String,
+		row.reads_long ? file(row.reads_long as String) : null,
+		row.reads_short_1 ? file(row.reads_short_1 as String) : null,
+		row.reads_short_2 ? file(row.reads_short_2 as String) : null,
+		row.genome_fasta ? file(row.genome_fasta as String) : null,
+		row.genome_info ? file(row.genome_info as String) : null
+	)
+}
+
+// The part of a sample given by an Illumina reads file: R1 or R2 when its name ends with _1, _2, _R1 or _R2 (see illuminaRe()), else
+// single-end reads
+def shortReadsPart(f: Path) -> Sample {
+	if (!(f.name ==~ ".*${illuminaRe()}"))
+		return samplePart(f.name.replaceAll(/\.(fastq|fq)\.gz$/, ''), null, f, null, null, null)
+	def id = f.name.replaceAll(illuminaRe(), '')
+	if (f.name.replaceAll(".*${illuminaRe()}", '$2') == '1')
+		return samplePart(id, null, f, null, null, null)
+	return samplePart(id, null, null, f, null, null)
+}
+
+// Samples of the files of the patterns of reads (ReadsParams) and genomes (GenomesParams), merged by sample id (taken from the
+// file names; Illumina R1/R2 paired by their _1/_2/_R1/_R2 suffix, a file without it being single-end reads), sorted by id.
+// The info folder of a genome: the one of genomes.info with its sample id, else the <sample id>.info folder next to its local
+// FASTA file when it exists. The FASTA files to split (pattern suffixed by !) are not supported.
+def samplesFromPatterns(reads: Record?, genomes: Record?) -> List<Sample> {
+	def long_parts = (reads?.ont ? pathList(reads.ont) : [])
+		.collect({ f -> samplePart(f.name.replaceAll(/\.(fastq\.gz|fq\.gz|bam|cram)$/, ''), f, null, null, null, null) }).toList()
+	def short_parts = (reads?.illumina ? pathList(reads.illumina) : [])
+		.collect({ f -> shortReadsPart(f) }).toList()
+	def fasta_patterns = genomes?.fasta ? patternList(genomes.fasta) : []
+	if (fasta_patterns.any({ p -> p.endsWith('!') }))
+		error("The FASTA files to split (pattern suffixed by !) are not supported as genomes of samples: ${genomes.fasta}")
+	def genome_parts = (genomes?.fasta ? pathList(genomes.fasta) : [])
+		.collect({ f -> samplePart(fastaSampleId(f.name), null, null, null, f, null) }).toList()
+	def info_dirs = genomes?.info
+		? patternList(genomes.info).collectMany({ p -> files(p, type: 'dir').toSorted() }).toList()
+		: pathList(fasta_patterns.findAll({ p -> !(p ==~ /^[a-z]+:\/\/.*/) }).join(','))
+			.collect({ f -> f.resolveSibling("${fastaSampleId(f.name)}.info") })
+			.findAll({ f -> f.isDirectory() })
+			.toList()
+	def genome_ids = genome_parts.collect({ p -> p.id }).toList()
+	def info_parts = info_dirs    // the info folders without FASTA ignored
+		.collect({ d -> samplePart(d.name.replaceAll(/\.info$/, ''), null, null, null, null, d) })
+		.findAll({ p -> genome_ids.contains(p.id) })
+		.toList()
+	def parts = long_parts + short_parts + genome_parts + info_parts
+	return parts.collect({ p -> p.id }).toSet().toSorted()
+		.collect({ id -> mergeSample(id, parts.findAll({ p -> p.id == id }).toList()) })
+		.toList()
+}
+
+// The samplesheet of samples, in CSV (see assets/samplesheet_schema.json)
+def samplesheetCsv(samples: List<Record>) -> String {
+	def lines = samples.collect({ s ->
+		([s.id as String] + [s.reads_long, s.reads_short_1, s.reads_short_2, s.genome_fasta, s.genome_info]
+				.collect({ f -> f ? (f as Path).toUriString() : '' }).toList()).join(',')
+	}).toList()
+	return (['id,reads_long,reads_short_1,reads_short_2,genome_fasta,genome_info'] + lines).join('\n') + '\n'
+}
+
+// The samplesheet written to a file
+process WRITE_SAMPLESHEET {
+	label 'local'
+	input:
+	csv: String
+	output:
+	file('samplesheet.csv')
+	exec:    // native task: the file is written by Nextflow, without a shell script
+	task.workDir.resolve('samplesheet.csv').text = csv
+}
+
+// The samples of the pipelines: from the samplesheet given with --input, else from the patterns of --reads and --genomes
+// (see samplesFromPatterns()), written as a samplesheet (to publish, and give with --input to run again the same samples).
+// The files of the samples prepared: ONT reads in BAM or CRAM converted to FASTQ, gzipped genomes FASTA decompressed.
+workflow INPUT_SAMPLES {
+	take:
+	input: Path?               // samplesheet (CSV, TSV, JSON or YAML, see assets/samplesheet_schema.json)
+	reads: ReadsParams?
+	genomes: GenomesParams?
+
+	main:
+	if (input && (reads?.ont || reads?.illumina || genomes?.fasta || genomes?.info))
+		error("Give the samples either with --input, or with --reads and --genomes, not both")
+	def sample_list = input
+		? samplesheetToList(input, "${moduleDir}/assets/samplesheet_schema.json").collect({ row -> sampleFromRow(row[0] as Map) }).toList()
+		: samplesFromPatterns(reads, genomes)
+	def sheet = WRITE_SAMPLESHEET(channel.value(samplesheetCsv(sample_list)))
+
+	def sample_ch: Channel<Sample> = channel.fromList(sample_list)
+	def bam_re = '.*\\.(bam|cram)$'
+	def fastq_ch = ONT_BAM_TO_FASTQ(
+		sample_ch
+			.filter({ s -> s.reads_long && s.reads_long.name ==~ bam_re })
+			.map({ s -> record(meta: record(id: s.id), path: s.reads_long, args: null) })
+	).map({ r -> record(meta: r.meta, fastq: r.reads) })
+	def fasta_ch = GZIP_UNZ(
+		sample_ch
+			.filter({ s -> s.genome_fasta && s.genome_fasta.name.endsWith('.gz') })
+			.map({ s -> record(meta: record(id: s.id), path: s.genome_fasta) })
+	).map({ r -> record(meta: r.meta, fasta: r.file) })
+	def prepared_ch = sample_ch
+		.map({ s -> record(meta: record(id: s.id), sample: s) })
+		.join(fastq_ch, by: 'meta', remainder: true)
+		.join(fasta_ch, by: 'meta', remainder: true)
+		.map({ r -> r.sample + record(reads_long: r.fastq ?: r.sample.reads_long, genome_fasta: r.fasta ?: r.sample.genome_fasta) })
+
+	emit:
+	samples: Channel<Sample> = prepared_ch    // the samples, their files prepared
+	samplesheet: Value<Path> = sheet          // the samplesheet of the samples (their input files)
+}

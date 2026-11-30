@@ -1,14 +1,12 @@
 nextflow.enable.types = true
 
-include { SAMTOOLS_FASTQ as CONVERT_LONG_BAM_TO_FASTQ } from './registry/modules/aln/samtools/fastq'
 include { READS_FILTER; ReadsFilterParams             } from './registry/workflows/reads/filter/main.nf'
 include { READS_QC as FILTERED_READS_QC               } from './registry/workflows/reads/qc/main.nf'
 include { READS_ASSEMBLE; AssemblerParams } from './registry/workflows/reads/assemble/main.nf'
 include { GENOME_QC; GenomeQcParams; GenomeQcInput } from './registry/workflows/genome/qc/main.nf'
 include { AMR_ANNOT; AmrParams                        } from './registry/workflows/amr-annot/main.nf'
 include { DATABASES; DbParams; Db                     } from './registry/subworkflows/db/main.nf'
-include { pathList; INPUT_GENOMES; MetaPath } from './registry/subworkflows/input/main.nf'
-include { GZIP_UNZ as DECOMPRESS_ASSEMBLY_FASTA } from './registry/modules/io/gzip/unz'
+include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './registry/subworkflows/input/main.nf'
 include { IDENTITY as COPY_ASSEMBLY_FASTA             } from './registry/modules/io/identity'
 include { IDENTITY as COPY_SHORT_READS                } from './registry/modules/io/identity'
 include { IDENTITY as COPY_LONG_READS                 } from './registry/modules/io/identity'
@@ -16,24 +14,12 @@ include { IDENTITY as COPY_LONG_READS                 } from './registry/modules
 // ------------------------------------------------------------------
 // Main entry point when running the pipeline from command line
 // ------------------------------------------------------------------
-include { validateParameters; paramsSummaryLog; samplesheetToList } from 'plugin/nf-schema'
-
-// Input reads given as glob patterns, the sample id is taken from the file names
-record ReadsParams {
-	ont: String?
-	illumina: String?
-}
-
-// Input genomes given as glob patterns, the sample id is taken from the file names
-record GenomesParams {
-	fasta: String?    // FASTA files of the genomes
-	info: String?     // info folders of the genomes (assembler.json, topology.json), matched to the FASTA files by sample id
-}
+include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 params {
 	verbose: Boolean = false
 	db:      DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
-	csv:     Path? = null
+	input:   Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from --reads and --genomes
 	reads:   ReadsParams = record(ont: null, illumina: null)
 	genomes: GenomesParams = record(fasta: null, info: null)
 	no_reads_filter: Boolean = false   // work with the given reads
@@ -63,97 +49,6 @@ record GenomeFiles {
 	info: Path?
 }
 
-// Input files of a sample
-record Sample {
-	id: String
-	reads_long: Path?
-	reads_short_1: Path?
-	reads_short_2: Path?
-	genome_fasta: Path?
-	genome_info: Path?    // info folder of genome_fasta (assembler.json, topology.json)
-}
-
-def samplePart(id: String, reads_long: Path?, reads_short_1: Path?, reads_short_2: Path?, genome_fasta: Path?, genome_info: Path?) -> Sample {
-	return record(id: id, reads_long: reads_long, reads_short_1: reads_short_1, reads_short_2: reads_short_2, genome_fasta: genome_fasta, genome_info: genome_info)
-}
-
-// The file given for a field of a sample: each input file must be given only once
-def uniqueFile(id: String, field: String, files: List<Path>) -> Path? {
-	if (files.size() > 1) {
-		def msg = "Sample ${id}: several files given for ${field}: ${files}"
-		log.error(msg)    // errors raised in operators are only reported in .nextflow.log
-		error(msg)
-	}
-	return files.isEmpty() ? null : files.first()
-}
-
-// Merge the parts of a sample found in the different input glob patterns
-def mergeSample(id: String, parts: Bag<Sample>) -> Sample {
-	return record(
-		id: id,
-		reads_long: uniqueFile(id, 'reads_long', parts.collect({ p -> p.reads_long }).findAll({ f -> f }).toList()),
-		reads_short_1: uniqueFile(id, 'reads_short_1', parts.collect({ p -> p.reads_short_1 }).findAll({ f -> f }).toList()),
-		reads_short_2: uniqueFile(id, 'reads_short_2', parts.collect({ p -> p.reads_short_2 }).findAll({ f -> f }).toList()),
-		genome_fasta: uniqueFile(id, 'genome_fasta', parts.collect({ p -> p.genome_fasta }).findAll({ f -> f }).toList()),
-		genome_info: uniqueFile(id, 'genome_info', parts.collect({ p -> p.genome_info }).findAll({ f -> f }).toList())
-	)
-}
-
-// Sample from a row of the samplesheet (see assets/schema/samples_sheets_schema.json)
-def sampleFromRow(row: Map) -> Sample {
-	return samplePart(
-		row.sample_id as String,
-		row.reads_long ? file(row.reads_long as String) : null,
-		row.reads_short_1 ? file(row.reads_short_1 as String) : null,
-		row.reads_short_2 ? file(row.reads_short_2 as String) : null,
-		row.genome_fasta ? file(row.genome_fasta as String) : null,
-		row.genome_info ? file(row.genome_info as String) : null
-	)
-}
-
-
-// Samples given with --csv, or found from the --reads.ont, --reads.illumina, --genomes.fasta and --genomes.info lists of glob patterns and URLs
-workflow SAMPLES {
-	take:
-	csv: Path?
-	reads: ReadsParams
-	genomes: GenomesParams
-
-	main:
-	def samples_ch = channel.empty()
-	if (csv) {
-		samples_ch = channel.fromList(samplesheetToList(csv, "${projectDir}/assets/schema/samples_sheets_schema.json"))
-			.map({ row -> sampleFromRow(row[0] as Map) })
-	} else {
-		def illumina_re = '_(R?)([12])(_[0-9][0-9][0-9])?\\.(fq|fastq)\\.gz$'
-		def parts_ch = channel.empty()
-		if (reads.ont) {
-			parts_ch = parts_ch.mix(channel.fromList(pathList(reads.ont))
-				.map({ f -> samplePart(f.name.replaceAll('\\.(fastq\\.gz|fq\\.gz|bam|cram)$', ''), f, null, null, null, null) }))
-		}
-		if (reads.illumina) {
-			parts_ch = parts_ch.mix(channel.fromList(pathList(reads.illumina))
-				.map({ f ->
-					def id = f.name.replaceAll(illumina_re, '')
-					(f.name =~ illumina_re)[0][2] == '1' ? samplePart(id, null, f, null, null, null) : samplePart(id, null, null, f, null, null)
-				}))
-		}
-		if (genomes.fasta) {
-			// the FASTA of the genomes (gzipped ones decompressed, split with !), each one with its info folder (--genomes.info,
-			// else the <sample id>.info folder next to the FASTA file when it exists)
-			parts_ch = parts_ch.mix(INPUT_GENOMES(genomes.fasta, genomes.info)
-				.map({ g -> samplePart(g.meta.id, null, null, null, g.path, g.info) }))
-		}
-		samples_ch = parts_ch
-			.map({ s -> tuple(s.id, s) })
-			.groupBy()
-			.map({ id, parts -> mergeSample(id, parts) })
-	}
-
-	emit:
-	samples: Channel<Sample> = samples_ch
-}
-
 
 workflow {
 	main:
@@ -161,7 +56,10 @@ workflow {
 	validateParameters()
 	log.info(paramsSummaryLog(workflow))
 
-	def samples = SAMPLES(params.csv, params.reads, params.genomes)
+	// The samples: from the samplesheet --input, else from --reads and --genomes (written as a samplesheet), their ONT reads
+	// in BAM/CRAM converted to FASTQ and their gzipped genome FASTA decompressed
+	def inputs = INPUT_SAMPLES(params.input, params.reads, params.genomes)
+	def samples = inputs.samples
 
 	// Copy the input reads in the work directory, so they can be published when not filtered
 	def sr_rec = COPY_SHORT_READS(
@@ -169,22 +67,11 @@ workflow {
 			.filter({ s -> s.reads_short_1 })
 			.map({ s -> record(meta: record(id: s.id), file1: s.reads_short_1, file2: s.reads_short_2) })
 	).map({ r -> record(meta: r.meta, read1: r.file1, read2: r.file2) })
-	def lr_copy = COPY_LONG_READS(
+	def lr_rec = COPY_LONG_READS(
 		samples
 			.filter({ s -> s.reads_long })
 			.map({ s -> record(meta: record(id: s.id), file1: s.reads_long, file2: null) })
-	)
-
-	// Convert long reads given in BAM/CRAM format into FASTQ format
-	def bam_re = '.*\\.(bam|cram)$'
-	def lr_rec = lr_copy
-		.filter({ r -> !(r.file1.name ==~ bam_re) })
-		.map({ r -> record(meta: r.meta, reads: r.file1) })
-		.mix(CONVERT_LONG_BAM_TO_FASTQ(
-			lr_copy
-				.filter({ r -> r.file1.name ==~ bam_re })
-				.map({ r -> record(meta: r.meta, path: r.file1, args: null) })
-		))
+	).map({ r -> record(meta: r.meta, reads: r.file1) })
 
 	// Filter reads
 	if (!params.no_reads_filter) {
@@ -220,20 +107,12 @@ workflow {
 				args: params.assembler?.args
 			) })
 	)
-	// Given genomes: copied in the work directory (to be published), or decompressed when gzipped
-	def given_ch = samples
-		.filter({ s -> s.genome_fasta })
-		.map({ s -> record(meta: record(id: s.id), fasta: s.genome_fasta) })
+	// Given genomes: copied in the work directory (to be published)
 	def given_asm_ch = COPY_ASSEMBLY_FASTA(
-		given_ch
-			.filter({ r -> !r.fasta.name.endsWith('.gz') })
-			.map({ r -> record(meta: r.meta, file1: r.fasta, file2: null) })
+		samples
+			.filter({ s -> s.genome_fasta })
+			.map({ s -> record(meta: record(id: s.id), file1: s.genome_fasta, file2: null) })
 	).map({ r -> record(meta: r.meta, fasta: r.file1) })
-		.mix(DECOMPRESS_ASSEMBLY_FASTA(
-			given_ch
-				.filter({ r -> r.fasta.name.endsWith('.gz') })
-				.map({ r -> record(meta: r.meta, path: r.fasta) })
-		).map({ r -> record(meta: r.meta, fasta: r.file) }))
 
 	// The FASTA of the given genomes (path) with the info folder given for them (info, null when not given), identified by a
 	// meta record holding both id (sample id) and assembler_name ('none')
@@ -287,6 +166,7 @@ workflow {
 	def amr_annot_ch = AMR_ANNOT(params.amr, dbs.org_db, dbs.amrfinderplus, asm_rec.map({ r -> record(meta: r.meta, fasta: r.path) }), sr_rec, lr_rec)
 
 	publish:
+	samplesheet = inputs.samplesheet
 	db = dbs.built
 
 	reads_long_filtered = lr_rec
@@ -304,6 +184,10 @@ workflow {
 
 
 output {
+	samplesheet: Path {
+		path { f -> f >> "samplesheet.csv" }    // the samples of this run: give it with --input to run them again
+	}
+
 	db: Channel<Record> {
 		path { r -> r.dir >> "db/${r.name}" }    // databases built by this run: use --db=<output dir>/db in the next runs
 	}
