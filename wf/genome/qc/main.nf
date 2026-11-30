@@ -52,7 +52,7 @@ workflow {
 
 	publish:
 	db = dbs.built
-	genomes_checkm2 = qc.checkm2
+	genomes_qc = qc.assembly_qc
 	genomes_multiqc = qc.multiqc
 }
 
@@ -60,8 +60,8 @@ output {
 	db: Channel<Record> {
 		path { r -> r.dir >> "db/${r.name}" }    // databases built by this run: use --db=<output dir>/db in the next runs
 	}
-	genomes_checkm2: Channel<Record> {
-		path { r -> r.path >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/checkm2_quality.tsv" }
+	genomes_qc: Channel<Record> {
+		path { r -> r.json >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/qc.json" }
 	}
 	genomes_multiqc: Channel<Record> {
 		path { r ->
