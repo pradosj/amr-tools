@@ -1,5 +1,4 @@
-# QC statistics of an assembly (MERGE_QC_STATS, written as qc.json), its dashboard (genome_qc_report.qmd)
-# and the table of all the assemblies (GENOME_MULTIQC). Sourced after lib_io.R.
+# QC statistics of an assembly (MERGE_QC_STATS, written as qc.rds and qc.json) and the table of all the assemblies (GENOME_MULTIQC). Sourced after lib_io.R.
 
 library(tidyverse)
 library(Biostrings)
@@ -95,41 +94,16 @@ merge_genome_qc_stats <- function(dir) {
 	)
 }
 
-#' Read the QC statistics of an assembly (qc.json of MERGE_QC_STATS)
-#'
-#' @param file The JSON file: the list of merge_genome_qc_stats() and meta (id, assembler_name).
-#' @return The same list: meta as a list, assembly, contigs, long_reads and short_reads as tibbles (depth_hist
-#'  as a list column of tibbles depth, count), the depth columns numeric and topology
-#'  character even when all their values are missing.
-read_assembly_qc <- function(file) {
-	#file <- "workdir/run225/results/assemblies/barcode03__long_flye_medaka.qc/qc.json"
-	qc <- jsonlite::read_json(file, simplifyVector = TRUE)
-	depth_cols <- c("long_meandepth","short_meandepth")
-	qc$assembly <- as_tibble(qc$assembly) |> mutate(across(any_of(depth_cols), as.numeric))
-	qc$contigs <- as_tibble(qc$contigs) |>
-		bind_rows(tibble(
-			contig_idx = integer(0), contig_id = character(0), contig_name = character(0), length = numeric(0),
-			GC_count = numeric(0), N_count = numeric(0), long_meandepth = numeric(0), short_meandepth = numeric(0),
-			topology = character(0)
-		)) |>
-		mutate(across(all_of(depth_cols), as.numeric), topology = as.character(topology))
-	for (r in c("long_reads","short_reads")) {
-		qc[[r]] <- as_tibble(qc[[r]]) |>
-			mutate(depth_hist = map(depth_hist, ~ bind_rows(as_tibble(.x), tibble(depth = numeric(0), count = numeric(0)))))
-	}
-	qc
-}
-
 #' Table of the QC statistics of assemblies, one row per assembly
 #'
-#' @param files The qc.json files of MERGE_QC_STATS.
+#' @param files The qc.rds files of MERGE_QC_STATS (the lists of merge_genome_qc_stats() with meta: id, assembler_name).
 #' @return A tibble with id, assembler_name, the columns of assembly (checkm2.* included), then the columns of
 #'  long_reads and short_reads (without depth_hist) prefixed by long_reads. and short_reads., sorted by id
 #'  and assembler_name.
 aggregate_assembly_stats <- function(files) {
 	files |>
 		map(function(f) {
-			qc <- read_assembly_qc(f)
+			qc <- readRDS(f)
 			reads <- function(r) qc[[r]] |> select(-depth_hist) |> rename_with(~ paste0(r, ".", .x))
 			tibble(id = qc$meta$id, assembler_name = qc$meta$assembler_name) |>
 				bind_cols(qc$assembly, reads("long_reads"), reads("short_reads"))

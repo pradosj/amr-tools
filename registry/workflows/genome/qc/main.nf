@@ -33,7 +33,8 @@ record GenomeQcInput {
 	info: Path?                 // info folder of the genome (topology.json: topology of the contigs), null when there is none
 }
 
-// Gather the QC statistics of an assembly into a JSON file (merge_genome_qc_stats() of lib_assembly_stats.R, plus the meta id and assembler_name)
+// Gather the QC statistics of an assembly (merge_genome_qc_stats() of lib_assembly_stats.R, plus the meta id and assembler_name):
+// qc.rds, read by GENOME_MULTIQC, and qc.json, the same list for the outputs
 process MERGE_QC_STATS {
 	container "registry.gitlab.unige.ch/amr-genomics/rscript:v3"
 	label 'rscript'
@@ -53,7 +54,7 @@ process MERGE_QC_STATS {
 	stageAs(short_cov, 'stats/short_reads.coverage.tsv')
 	stageAs(checkm2, 'stats/checkm2_quality_report.tsv')
 	output:
-	record(meta: meta, json: file('qc.json'))
+	record(meta: meta, rds: file('qc.rds'), json: file('qc.json'))
 	script:
 	"""
 	#!/usr/bin/env Rscript
@@ -62,11 +63,12 @@ process MERGE_QC_STATS {
 	qc <- merge_genome_qc_stats("./stats")
 	pluck(qc,"meta","id") <- '${meta.id}'
 	pluck(qc,"meta","assembler_name") <- '${meta.assembler_name}'
+	saveRDS(qc, "qc.rds")
 	jsonlite::write_json(qc, "qc.json", auto_unbox = TRUE, na = "null", null = "null", digits = NA, pretty = TRUE)
 	"""
 	stub:
 	"""
-	touch qc.json
+	touch qc.rds qc.json
 	"""
 }
 
@@ -78,11 +80,11 @@ process GENOME_MULTIQC {
 	cpus 2
 	time 30.m
 	input:
-	json: List<Path>    // the qc.json of each assembly
+	rds: List<Path>    // the qc.rds of each assembly
 	assets: Path    // the assets folder of the workflow (lib_io.R, lib_assembly_stats.R)
 	stage:
 	stageAs(assets, 'assets')
-	stageAs(json, 'stats/qc*.json')
+	stageAs(rds, 'stats/qc*.rds')
 	output:
 	record(
 		xlsx: file('assemblies_multiqc.xlsx'),
@@ -93,7 +95,7 @@ process GENOME_MULTIQC {
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
 	source("assets/lib_assembly_stats.R")
-	A <- aggregate_assembly_stats(fs::dir_ls("stats", glob = "*.json"))
+	A <- aggregate_assembly_stats(fs::dir_ls("stats", glob = "*.rds"))
 	A |> write.table(file="assemblies_multiqc.txt",sep="\\t",quote=FALSE,row.names=FALSE)
 	A |> openxlsx::write.xlsx("assemblies_multiqc.xlsx")
 	"""
@@ -157,14 +159,14 @@ workflow GENOME_QC {
 
 	// no table when there is no assembly
 	def multiqc_ch = GENOME_MULTIQC(
-		qc_ch.map({ r -> r.json }).collect().flatMap({ fs -> fs.isEmpty() ? [] : [fs.toList()] }),
+		qc_ch.map({ r -> r.rds }).collect().flatMap({ fs -> fs.isEmpty() ? [] : [fs.toList()] }),
 		assets
 	)
 
 	emit:
 	long_alignments: Channel<Record>  = long_bam_ch.outputs     // records with fields meta, meta_ref, bam, bai
 	short_alignments: Channel<Record> = short_bam_ch.outputs    // records with fields meta, meta_ref, bam, bai
-	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, json (qc.json)
+	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, rds (qc.rds), json (qc.json, the same list)
 	multiqc: Channel<Record>          = multiqc_ch        // records with fields txt, xlsx
 	checkm2: Channel<MetaPath>        = checkm2_ch        // records with fields meta, path (quality_report.tsv)
 }
