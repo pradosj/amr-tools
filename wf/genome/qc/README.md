@@ -16,7 +16,7 @@ curl -s https://get.nextflow.io | bash
 nextflow run pradosj/amr-tools/wf/genome/qc --genomes.fasta='genomes/*.fasta' --reads.ont='ont/*.fastq.gz' --reads.illumina='illumina/*_R{1,2}.fastq.gz'
 ```
 
-The sample id is taken from the file names: the reads of a sample are aligned on the assembly with the same sample id. Reads are optional.
+The samples can also be given with a samplesheet, `--input samples.csv` (CSV, TSV, JSON or YAML; columns `id`, `reads_long`, `reads_short_1`, `reads_short_2`, `genome_fasta`, `genome_info`), instead of the file patterns; the samples of each run are written to `samplesheet.csv` in the output folder, to give with `--input` to run them again. Without samplesheet, the sample id is taken from the file namesThe sample id is taken from the file names: the reads of a sample are aligned on the assembly with the same sample id. Reads are optional.
 By default, the topology of the contigs (circular or linear) given by the assemblers is read from the `topology.json` of the `<sample id>.info` folder next to each FASTA file, when it exists (as published in `genomes/` by the assembly pipelines, e.g. `--genomes.fasta='results/genomes/*.fasta'`). Other info folders can be given with `--genomes.info` (e.g. `--genomes.info='other/*.info'`): a folder goes with the FASTA file of the same sample id (the folder name without `.info`); it goes to the QC statistics of the contigs (qc.json, not published).
 Options: `--genome_qc.checkm2.skip`, `--genome_qc.checkm2.args`, and `--db.basedir` / `--db.checkm2` (databases folder, see [Databases](../../README.md#databases)). The CheckM2 database is downloaded when missing from the databases folder (`results/db` by default).
 

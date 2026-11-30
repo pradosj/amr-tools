@@ -47,13 +47,6 @@ record ShortReads {
 	read2: Path?
 }
 
-// Sequencing reads of a sample: high quality ONT reads and/or Illumina reads
-record SeqReads {
-	meta: Record?
-	ont_hq: MetaPath?
-	illumina: ShortReads?
-}
-
 
 // The record r ({ meta, path }, e.g. a module output, whose meta is typed Record) as an IdPath: its meta reduced to its
 // id (error when the meta or its id is null)
@@ -99,61 +92,6 @@ def illuminaRe() -> String {
 	return '_(R?)([12])(_[0-9][0-9][0-9])?\\.(fq|fastq)\\.gz$'
 }
 
-// Short reads of a sample from its files: R1 and R2 when paired-end, a single file otherwise
-def shortReads(id: String, files: Bag<Path>) -> ShortReads {
-	def fs = files.toList().toSorted({ f -> f.name })
-	if (fs.size() > 2) {
-		def msg = "Sample ${id}: more than 2 short reads files: ${fs}"
-		log.error(msg)    // errors raised in operators are only reported in .nextflow.log
-		error(msg)
-	}
-	return record(meta: record(id: id), read1: fs[0], read2: fs.size() == 2 ? fs[1] : null)
-}
-
-// ONT (one FASTQ, BAM or CRAM per sample, BAM/CRAM converted to FASTQ) and Illumina reads (single-end, or paired-end R1/R2):
-// by type of reads (short_reads, long_reads), and both types together by sample (seq_reads)
-workflow INPUT_READS {
-	take:
-	ont: String?
-	illumina: String?
-
-	main:
-	def long_ch = channel.empty()
-	if (ont) {
-		def ont_ch: Channel<MetaPath> = channel.fromList(pathList(ont)).map({ f ->
-			record(meta: record(id: f.name.replaceAll(/\.(fastq\.gz|fq\.gz|bam|cram)$/, '')), path: f)
-		})
-		def bam_re = '.*\\.(bam|cram)$'
-		long_ch = ont_ch
-			.filter({ r -> !(r.path.name ==~ bam_re) })
-			.mix(ONT_BAM_TO_FASTQ(
-				ont_ch
-					.filter({ r -> r.path.name ==~ bam_re })
-					.map({ r -> r + record(args: null) })
-			).map({ r -> record(meta: r.meta, path: r.reads) }))
-	}
-	def short_ch = channel.empty()
-	if (illumina) {
-		short_ch = channel.fromList(pathList(illumina))
-			.map({ f ->
-				def id = (f.name ==~ ".*${illuminaRe()}") ? f.name.replaceAll(illuminaRe(), '') : f.name.replaceAll(/\.(fastq|fq)\.gz$/, '')
-				tuple(id, f)
-			})
-			.groupBy()
-			.map({ id, files -> shortReads(id, files) })
-	}
-
-	def seq_ch = short_ch
-		.map({ r -> record(meta: r.meta, illumina: record(read1: r.read1, read2: r.read2)) })
-		.join(long_ch.map({ r -> record(meta: r.meta, ont_hq: r) }), by: 'meta', remainder: true)
-		.map({ r -> record(meta: r.meta, ont_hq: r.ont_hq, illumina: r.illumina) })
-
-	emit:
-	seq_reads: Channel<SeqReads>     = seq_ch
-	short_reads: Channel<ShortReads> = short_ch
-	long_reads: Channel<MetaPath>   = long_ch
-}
-
 // FASTA files of a comma-separated list of paths, glob patterns and URLs: gzipped files are decompressed.
 // IdPath records: meta is record(id), the id being the sample id of the file (see fastaSampleId()).
 // A pattern suffixed by `!` (e.g. `plasmids.fasta!`) gives files to split: each of their sequences is a genome, written
@@ -185,30 +123,6 @@ workflow INPUT_FASTA {
 
 	emit:
 	fasta_files: Channel<IdPath> = fasta_ch
-}
-
-
-workflow INPUT_GENOMES {
-	take:
-	fasta: String?    // FASTA files of the genomes (see INPUT_FASTA)
-	info: String?     // info folders of the genomes (comma-separated paths or globs), matched to the FASTA files by sample id (the folder
-	                  // name without .info); when null, the <sample id>.info folder next to each local FASTA file (not split with !), when it exists
-
-	main:
-	def info_dirs = info
-		? patternList(info).collectMany({ p -> files(p, type: 'dir').toSorted() }).toList()
-		: pathList(patternList(fasta ?: '').findAll({ p -> !p.endsWith('!') && !(p ==~ /^[a-z]+:\/\/.*/) }).join(','))
-			.collect({ f -> f.resolveSibling("${fastaSampleId(f.name)}.info") })
-			.findAll({ f -> f.isDirectory() })
-			.toList()
-	def info_ch = channel.fromList(info_dirs)
-		.map({ f -> record(meta: record(id: f.name.replaceAll(/\.info$/, '')), info: f) })
-	def genome_ch = INPUT_FASTA(fasta)
-		.join(info_ch, by: 'meta', remainder: true)
-		.filter({ r -> r.path != null })
-
-	emit:
-	genomes: Channel<InputGenome> = genome_ch
 }
 
 
@@ -325,15 +239,15 @@ process WRITE_SAMPLESHEET {
 workflow INPUT_SAMPLES {
 	take:
 	input: Path?               // samplesheet (CSV, TSV, JSON or YAML, see assets/samplesheet_schema.json)
-	reads: ReadsParams?
-	genomes: GenomesParams?
+	reads_params: ReadsParams?        // patterns of the reads files
+	genomes_params: GenomesParams?    // patterns of the genomes files
 
 	main:
-	if (input && (reads?.ont || reads?.illumina || genomes?.fasta || genomes?.info))
+	if (input && (reads_params?.ont || reads_params?.illumina || genomes_params?.fasta || genomes_params?.info))
 		error("Give the samples either with --input, or with --reads and --genomes, not both")
 	def sample_list = input
 		? samplesheetToList(input, "${moduleDir}/assets/samplesheet_schema.json").collect({ row -> sampleFromRow(row[0] as Map) }).toList()
-		: samplesFromPatterns(reads, genomes)
+		: samplesFromPatterns(reads_params, genomes_params)
 	def sheet = WRITE_SAMPLESHEET(channel.value(samplesheetCsv(sample_list)))
 
 	def sample_ch: Channel<Sample> = channel.fromList(sample_list)
@@ -354,7 +268,21 @@ workflow INPUT_SAMPLES {
 		.join(fasta_ch, by: 'meta', remainder: true)
 		.map({ r -> r.sample + record(reads_long: r.fastq ?: r.sample.reads_long, genome_fasta: r.fasta ?: r.sample.genome_fasta) })
 
+	// the files of the samples by type
+	def short_ch: Channel<ShortReads> = prepared_ch
+		.filter({ s -> s.reads_short_1 })
+		.map({ s -> record(meta: record(id: s.id), read1: s.reads_short_1, read2: s.reads_short_2) })
+	def long_ch: Channel<MetaPath> = prepared_ch
+		.filter({ s -> s.reads_long })
+		.map({ s -> record(meta: record(id: s.id), path: s.reads_long) })
+	def genome_ch: Channel<InputGenome> = prepared_ch
+		.filter({ s -> s.genome_fasta })
+		.map({ s -> record(meta: record(id: s.id), path: s.genome_fasta, info: s.genome_info) })
+
 	emit:
 	samples: Channel<Sample> = prepared_ch    // the samples, their files prepared
 	samplesheet: Value<Path> = sheet          // the samplesheet of the samples (their input files)
+	short_reads: Channel<ShortReads> = short_ch    // Illumina reads of the samples (read2 null for single-end reads)
+	long_reads: Channel<MetaPath> = long_ch        // ONT reads (FASTQ) of the samples
+	genomes: Channel<InputGenome> = genome_ch      // genomes of the samples: FASTA (path) and info folder (info, null when not given)
 }

@@ -1,13 +1,14 @@
 nextflow.enable.types = true
 
 include { GENOME_QC; GenomeQcParams } from './workflows/qc/main.nf'
-include { INPUT_READS; INPUT_GENOMES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
+include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
 include { DATABASES; DbParams; Db } from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and GENOME_QC options
 params {
+	input: Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from the patterns of the files
 	db: DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
 	genomes: GenomesParams = record(fasta: null, info: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
@@ -20,10 +21,11 @@ workflow {
 	validateParameters()
 	log.info(paramsSummaryLog(workflow))
 
-	// the FASTA of each genome, with its info folder (--genomes.info, else the <sample id>.info folder next to the FASTA file; null when none)
-	def genomes = INPUT_GENOMES(params.genomes?.fasta, params.genomes?.info)
+	// the samples: from the samplesheet --input, else from the patterns of the files (published as samplesheet.csv)
+	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
+	// the FASTA of each genome, with its info folder (null when none)
+	def genomes = reads.genomes
 		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), path: r.path, info: r.info) })
-	def reads = INPUT_READS(params.reads?.ont, params.reads?.illumina)
 
 	// Each genome with the reads of its sample
 	def qc_input = genomes
@@ -51,12 +53,16 @@ workflow {
 	)
 
 	publish:
+	samplesheet = reads.samplesheet
 	db = dbs.built
 	genomes_qc = qc.assembly_qc
 	genomes_multiqc = qc.multiqc
 }
 
 output {
+	samplesheet: Path {
+		path { f -> f >> "samplesheet.csv" }    // the samples of this run: give it with --input to run them again
+	}
 	db: Channel<Record> {
 		path { r -> r.dir >> "db/${r.name}" }    // databases built by this run: use --db=<output dir>/db in the next runs
 	}

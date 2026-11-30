@@ -16,7 +16,7 @@ curl -s https://get.nextflow.io | bash
 nextflow run pradosj/amr-tools/wf/amr-annot --genomes.fasta='genomes/*.fasta' --reads.ont='ont/*.fastq.gz' --reads.illumina='illumina/*_R{1,2}.fastq.gz'
 ```
 
-The sample id is taken from the file names. Reads are optional. Each tool can be enabled or disabled with `--amr.<tool>.skip` and given arguments with `--amr.<tool>.args`.
+The samples can also be given with a samplesheet, `--input samples.csv` (CSV, TSV, JSON or YAML; columns `id`, `reads_long`, `reads_short_1`, `reads_short_2`, `genome_fasta`, `genome_info`), instead of the file patterns; the samples of each run are written to `samplesheet.csv` in the output folder, to give with `--input` to run them again. Without samplesheet, the sample id is taken from the file namesThe sample id is taken from the file names. Reads are optional. Each tool can be enabled or disabled with `--amr.<tool>.skip` and given arguments with `--amr.<tool>.args`.
 
 orgfinder compares the assemblies to a database of NCBI reference genomes, and AMRFinderPlus uses its own database. They are read from the databases folder `--db.basedir` (default `results/db`); a database missing from it is built (orgfinder) or downloaded (AMRFinderPlus) and saved to `db/`, so the next runs reuse it, see [Databases](../../README.md#databases).
 

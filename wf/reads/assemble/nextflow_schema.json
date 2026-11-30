@@ -2,6 +2,13 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"type": "object",
 	"properties": {
+		"input": {
+			"type": "string",
+			"format": "file-path",
+			"exists": true,
+			"pattern": "^\\S+\\.(csv|tsv|json|yaml|yml)$",
+			"description": "Samplesheet of the samples (CSV, TSV, JSON or YAML; columns id, reads_long, reads_short_1, reads_short_2, genome_fasta, genome_info), as published by a previous run in samplesheet.csv. Without it, the samples are found from the patterns of the files."
+		},
 		"reads": {
 			"title": "Reads definition",
 			"type": "object",

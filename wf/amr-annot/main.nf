@@ -1,13 +1,14 @@
 nextflow.enable.types = true
 
 include { AMR_ANNOT; AmrParams; Genome } from './workflows/amr-annot/main.nf'
-include { INPUT_READS; INPUT_GENOMES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
+include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
 include { DATABASES; DbParams; Db } from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and AMR_ANNOT options
 params {
+	input: Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from the patterns of the files
 	db: DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
 	genomes: GenomesParams = record(fasta: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
@@ -30,13 +31,15 @@ workflow {
 	validateParameters()
 	log.info(paramsSummaryLog(workflow))
 
-	def genomes: Channel<Genome> = INPUT_GENOMES(params.genomes?.fasta, null)
+	// the samples: from the samplesheet --input, else from the patterns of the files (published as samplesheet.csv)
+	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
+	def genomes: Channel<Genome> = reads.genomes
 		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), fasta: r.path) })
-	def reads = INPUT_READS(params.reads?.ont, params.reads?.illumina)
 	def dbs = DATABASES(params.db, ((params.amr?.orgfinder?.skip ? [] : [Db.ORG_DB]) + (params.amr?.amrfinderplus?.skip ? [] : [Db.AMRFINDERPLUS])).toSet())
 	def amr_annot = AMR_ANNOT(params.amr, dbs.org_db, dbs.amrfinderplus, genomes, reads.short_reads, reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }))
 
 	publish:
+	samplesheet = reads.samplesheet
 	amr_genomes = amr_annot.assemblies_amr
 	amr_reads = amr_annot.reads_amr
 	amr_multiqc = amr_annot.multiqc
@@ -44,6 +47,9 @@ workflow {
 }
 
 output {
+	samplesheet: Path {
+		path { f -> f >> "samplesheet.csv" }    // the samples of this run: give it with --input to run them again
+	}
 	db: Channel<Record> {
 		path { r -> r.dir >> "db/${r.name}" }    // databases built by this run: use --db=<output dir>/db in the next runs
 	}
