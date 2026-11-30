@@ -21,12 +21,12 @@ curl -s https://get.nextflow.io | bash
 # Usage
 
 ```bash
-nextflow run pradosj/amr-tools/wf/evo/wg-blastn-distance --fasta='genomes/*.fasta'
+nextflow run pradosj/amr-tools/wf/evo/wg-blastn-distance --genomes.fasta='genomes/*.fasta'
 ```
 
 Each FASTA file is a genome (a plasmid, a bacterial genome, ... with one or several sequences), named by its file name
-(without the FASTA extension). A path suffixed by `!` is a FASTA file to split: each of its sequences is a genome,
-named `<file name>:<sequence id>` (e.g. `--fasta='plasmids.fasta!'`). The options of BLASTN are given with
+(without the FASTA extension). The genomes can also be given with a samplesheet, `--input samples.csv` (CSV, TSV, JSON or YAML; columns `id` and `genome_fasta`, the other columns ignored); the genomes of each run are written to `samplesheet.csv` in the output folder, to give with `--input` to run them again.
+The options of BLASTN are given with
 `--blastn_args` (default `-perc_identity 70 -evalue 1e-3 -subject_besthit -max_target_seqs 1000000`), the minimum
 length of the alignments with `--min_len` (default 1000).
 

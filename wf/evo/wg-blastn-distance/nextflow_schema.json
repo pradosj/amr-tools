@@ -1,12 +1,28 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"type": "object",
-	"required": ["fasta"],
+	"anyOf": [
+		{"required": ["input"]},
+		{"required": ["genomes"], "properties": {"genomes": {"required": ["fasta"]}}}
+	],
 	"properties": {
-		"fasta": {
+		"input": {
 			"type": "string",
-			"pattern": "^(((https?|ftp)://[^,\\s]+|\\S+(\\.(fasta|fa|fna)(\\.gz)?|\\})!?)(,\\s*|$))+$",
-			"description": "FASTA files of the genomes (optionally gzipped): comma-separated paths, glob patterns or URLs (one genome per file, named by its file name)"
+			"format": "file-path",
+			"exists": true,
+			"pattern": "^\\S+\\.(csv|tsv|json|yaml|yml)$",
+			"description": "Samplesheet of the genomes (CSV, TSV, JSON or YAML; columns id and genome_fasta, the other columns ignored), as published by a previous run in samplesheet.csv. Without it, the genomes of --genomes.fasta."
+		},
+		"genomes": {
+			"title": "Genomes",
+			"type": "object",
+			"properties": {
+				"fasta": {
+					"type": "string",
+					"pattern": "^(((https?|ftp)://[^,\\s]+|\\S+(\\.(fasta|fa|fna)(\\.gz)?|\\}))(,\\s*|$))+$",
+					"description": "FASTA files of the genomes (optionally gzipped): comma-separated paths, glob patterns or URLs (one genome per file, named by its file name)"
+				}
+			}
 		},
 		"blastn_args": {
 			"type": "string",

@@ -102,6 +102,7 @@ merge_genome_qc_stats <- function(dir) {
 #'  as a list column of tibbles depth, count), the depth columns numeric and topology
 #'  character even when all their values are missing.
 read_assembly_qc <- function(file) {
+	#file <- "workdir/run225/results/assemblies/barcode03__long_flye_medaka.qc/qc.json"
 	qc <- jsonlite::read_json(file, simplifyVector = TRUE)
 	depth_cols <- c("long_meandepth","short_meandepth")
 	qc$assembly <- as_tibble(qc$assembly) |> mutate(across(any_of(depth_cols), as.numeric))

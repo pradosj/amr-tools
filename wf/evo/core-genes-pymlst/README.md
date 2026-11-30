@@ -20,12 +20,12 @@ curl -s https://get.nextflow.io | bash
 # Usage
 
 ```bash
-nextflow run pradosj/amr-tools/wf/evo/core-genes-pymlst --fasta='genomes/*.fasta' --n_core=3
+nextflow run pradosj/amr-tools/wf/evo/core-genes-pymlst --genomes.fasta='genomes/*.fasta' --n_core=3
 ```
 
 Each FASTA file is a genome (a plasmid, a bacterial genome, ... with one or several sequences), named by its file name
-(without the FASTA extension). A path suffixed by `!` is a FASTA file to split: each of its sequences is a genome,
-named `<file name>:<sequence id>` (e.g. `--fasta='plasmids.fasta!'`). A gene is core when it is found in at least `--n_core` genomes (required). 
+(without the FASTA extension). The genomes can also be given with a samplesheet, `--input samples.csv` (CSV, TSV, JSON or YAML; columns `id` and `genome_fasta`, the other columns ignored); the genomes of each run are written to `samplesheet.csv` in the output folder, to give with `--input` to run them again.
+A gene is core when it is found in at least `--n_core` genomes (required). 
 The options of the tools are given with `--prokka_args`, `--blastn_args` (e.g. `-task blastn` for divergent genes) and
 `--pymlst_args`.
 

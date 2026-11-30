@@ -40,7 +40,7 @@ If the FASTA files of the genomes to process are in subfolder 'genomes/' of your
 nextflow run pradosj/amr-tools --genomes.fasta='genomes/*.fasta'
 ```
 
-File inputs (`--reads.ont`, `--reads.illumina`, `--genomes.fasta`, and `--query`/`--fasta` in the standalone pipelines) are
+File inputs (`--reads.ont`, `--reads.illumina`, `--genomes.fasta`, and `--query`, `--ref.fasta` in the standalone pipelines) are
 comma-separated lists of paths, glob patterns and URLs (a URL names one file: no glob pattern in URLs), e.g.
 `--genomes.fasta='genomes/*.fasta,https://www.ebi.ac.uk/ena/browser/api/fasta/CP047704.1'` or
 `--reads.illumina='https://ftp.sra.ebi.ac.uk/vol1/fastq/<run path>/<run>_1.fastq.gz,https://ftp.sra.ebi.ac.uk/vol1/fastq/<run path>/<run>_2.fastq.gz'`.

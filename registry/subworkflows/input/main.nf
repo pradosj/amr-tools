@@ -72,16 +72,6 @@ def patternList(patterns: String) -> List<String> {
 	return patterns.replaceAll(/,(?![^{}]*\})/, "\n").tokenize("\n").collect({ p -> p.trim() }).toList()
 }
 
-// A sequence of a FASTA file to split (its FASTA entry) written to its own FASTA file
-process SPLIT_MULTIFASTA {
-	input:
-	record(meta: IdMeta, text: String)
-	output:
-	record(meta: meta, path: file('sequence.fasta'))
-	exec:    // native task: the file is written by Nextflow, without a shell script
-	task.workDir.resolve('sequence.fasta').text = text
-}
-
 // Sample id of a FASTA file: its name without the .fasta, .fa or .fna extension, optionally followed by .gz
 def fastaSampleId(name: String) -> String {
 	return name.replaceAll(/\.(fasta|fa|fna)(\.gz)?$/, '')
@@ -90,39 +80,6 @@ def fastaSampleId(name: String) -> String {
 // Paired-end Illumina file names end with _1, _2, _R1 or _R2 (optionally followed by _001)
 def illuminaRe() -> String {
 	return '_(R?)([12])(_[0-9][0-9][0-9])?\\.(fq|fastq)\\.gz$'
-}
-
-// FASTA files of a comma-separated list of paths, glob patterns and URLs: gzipped files are decompressed.
-// IdPath records: meta is record(id), the id being the sample id of the file (see fastaSampleId()).
-// A pattern suffixed by `!` (e.g. `plasmids.fasta!`) gives files to split: each of their sequences is a genome, written
-// to its own FASTA file, with id `<sample id of the file>:<sequence id>`.
-workflow INPUT_FASTA {
-	take:
-	fasta: String?
-
-	main:
-	def fasta_ch = channel.empty()
-	if (fasta) {
-		def ps = patternList(fasta)
-		def split_ch = SPLIT_MULTIFASTA(
-			channel.fromList(pathList(ps.findAll({ p -> p.endsWith('!') }).collect({ p -> p.substring(0, p.length() - 1) }).join(',')))
-				.flatMap({ f -> f.splitFasta(record: [id: true, text: true]).collect({ s ->     // .gz files are read decompressed
-					record(meta: record(id: "${fastaSampleId(f.name)}:${s.id}"), text: s.text)
-				}) })
-		)
-		def in_ch: Channel<IdPath> = channel.fromList(pathList(ps.findAll({ p -> !p.endsWith('!') }).join(',')))
-			.map({ f -> record(meta: record(id: fastaSampleId(f.name)), path: f) })
-		fasta_ch = in_ch
-			.filter({ r -> !r.path.name.endsWith('.gz') })
-			.mix(GZIP_UNZ(
-				in_ch
-					.filter({ r -> r.path.name.endsWith('.gz') })
-			).map({ r -> asIdPath(record(meta: r.meta, path: r.file)) }))
-			.mix(split_ch)
-	}
-
-	emit:
-	fasta_files: Channel<IdPath> = fasta_ch
 }
 
 
@@ -185,15 +142,13 @@ def shortReadsPart(f: Path) -> Sample {
 // Samples of the files of the patterns of reads (ReadsParams) and genomes (GenomesParams), merged by sample id (taken from the
 // file names; Illumina R1/R2 paired by their _1/_2/_R1/_R2 suffix, a file without it being single-end reads), sorted by id.
 // The info folder of a genome: the one of genomes.info with its sample id, else the <sample id>.info folder next to its local
-// FASTA file when it exists. The FASTA files to split (pattern suffixed by !) are not supported.
+// FASTA file when it exists.
 def samplesFromPatterns(reads: Record?, genomes: Record?) -> List<Sample> {
 	def long_parts = (reads?.ont ? pathList(reads.ont) : [])
 		.collect({ f -> samplePart(f.name.replaceAll(/\.(fastq\.gz|fq\.gz|bam|cram)$/, ''), f, null, null, null, null) }).toList()
 	def short_parts = (reads?.illumina ? pathList(reads.illumina) : [])
 		.collect({ f -> shortReadsPart(f) }).toList()
 	def fasta_patterns = genomes?.fasta ? patternList(genomes.fasta) : []
-	if (fasta_patterns.any({ p -> p.endsWith('!') }))
-		error("The FASTA files to split (pattern suffixed by !) are not supported as genomes of samples: ${genomes.fasta}")
 	def genome_parts = (genomes?.fasta ? pathList(genomes.fasta) : [])
 		.collect({ f -> samplePart(fastaSampleId(f.name), null, null, null, f, null) }).toList()
 	def info_dirs = genomes?.info

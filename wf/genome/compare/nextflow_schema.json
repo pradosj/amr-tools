@@ -1,7 +1,11 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-	"required": ["ref","query"],
+	"required": ["ref"],
+	"anyOf": [
+		{"required": ["input"]},
+		{"required": ["query"]}
+	],
 	"properties": {
 		"ref": {
 			"type": "string",
@@ -19,9 +23,17 @@
 			"description": "Path to GFF file containing reference annotation compatible with 'bcftools csq'"
 		},
 
+		"input": {
+			"type": "string",
+			"format": "file-path",
+			"exists": true,
+			"pattern": "^\\S+\\.(csv|tsv|json|yaml|yml)$",
+			"description": "Samplesheet of the queries (CSV, TSV, JSON or YAML; columns id and genome_fasta, the other columns ignored), as published by a previous run in samplesheet.csv. Without it, the queries of --query."
+		},
+
 		"query": {
 			"type": "string",
-			"pattern": "^(((https?|ftp)://[^,\\s]+|\\S+(\\.(fasta|fa|fna)(\\.gz)?|\\})!?)(,\\s*|$))+$",
+			"pattern": "^(((https?|ftp)://[^,\\s]+|\\S+(\\.(fasta|fa|fna)(\\.gz)?|\\}))(,\\s*|$))+$",
 			"description": "FASTA files of the query assemblies (optionally gzipped): comma-separated paths, glob patterns or URLs"
 		},
 

@@ -20,11 +20,11 @@ curl -s https://get.nextflow.io | bash
 # Usage
 
 ```bash
-nextflow run pradosj/amr-tools/wf/genome/rotate --fasta='genomes/*.fasta' --ref=reference.fasta
+nextflow run pradosj/amr-tools/wf/genome/rotate --genomes.fasta='genomes/*.fasta' --ref=reference.fasta
 ```
 
-Each FASTA file is a genome, named by its file name (without the FASTA extension). A path suffixed by `!` is a FASTA
-file to split: each of its sequences is a genome, named `<file name>:<sequence id>` (e.g. `--fasta='plasmids.fasta!'`).
+Each FASTA file is a genome, named by its file name (without the FASTA extension).
+The genomes can also be given with a samplesheet, `--input samples.csv` (CSV, TSV, JSON or YAML; columns `id` and `genome_fasta`, the other columns ignored); the genomes of each run are written to `samplesheet.csv` in the output folder, to give with `--input` to run them again.
 `--ref` is the FASTA file of the reference dataset (path or URL, optionally gzipped).
 
 

@@ -6,7 +6,7 @@ include { FIND_ROTATION_ORIGINS } from './workflows/rotation-origins/main.nf'
 include { IDENTITY as COPY_FASTA } from './modules/io/identity'
 include { AmrParams } from './workflows/plasmid-lineage/workflows/amr-annot/main.nf'
 include { DATABASES; DbParams; Db } from './subworkflows/db/main.nf'
-include { INPUT_FASTA; asIdPath } from './subworkflows/input/main.nf'
+include { INPUT_SAMPLES; asIdPath } from './subworkflows/input/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
@@ -37,7 +37,7 @@ workflow {
 
 	// the plasmids: one per FASTA file, named by its sample id (gzipped files are decompressed), copied in the work
 	// directory (to be published when they are not rotated)
-	def plasmids: Channel<Genome> = COPY_FASTA(INPUT_FASTA(params.fasta).map({ r -> record(meta: record(id: r.meta.id), file1: r.path, file2: null) }))
+	def plasmids: Channel<Genome> = COPY_FASTA(INPUT_SAMPLES(null, null, record(fasta: params.fasta, info: null)).genomes.map({ r -> record(meta: record(id: r.meta.id), file1: r.path, file2: null) }))
 		.map({ r -> record(meta: r.meta, fasta: r.file1) })
 	// Rotate each plasmid to start on the longest region shared by most of them, on the strand of this region (unless
 	// --no_rotation)
