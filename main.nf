@@ -7,7 +7,7 @@ include { READS_ASSEMBLE; AssemblerParams } from './registry/workflows/reads/ass
 include { GENOME_QC; GenomeQcParams; GenomeQcInput } from './registry/workflows/genome/qc/main.nf'
 include { AMR_ANNOT; AmrParams                        } from './registry/workflows/amr-annot/main.nf'
 include { DATABASES; DbParams; Db                     } from './registry/subworkflows/db/main.nf'
-include { pathList; fastaSampleId; jsonSampleId; MetaPath } from './registry/subworkflows/input/main.nf'
+include { pathList; INPUT_GENOMES; MetaPath } from './registry/subworkflows/input/main.nf'
 include { GZIP_UNZ as DECOMPRESS_ASSEMBLY_FASTA } from './registry/modules/io/gzip/unz'
 include { IDENTITY as COPY_ASSEMBLY_FASTA             } from './registry/modules/io/identity'
 include { IDENTITY as COPY_SHORT_READS                } from './registry/modules/io/identity'
@@ -139,12 +139,10 @@ workflow SAMPLES {
 				}))
 		}
 		if (genomes.fasta) {
-			parts_ch = parts_ch.mix(channel.fromList(pathList(genomes.fasta))
-				.map({ f -> samplePart(fastaSampleId(f.name), null, null, null, f, null) }))
-		}
-		if (genomes.json) {
-			parts_ch = parts_ch.mix(channel.fromList(pathList(genomes.json))
-				.map({ f -> samplePart(jsonSampleId(f.name), null, null, null, null, f) }))
+			// the FASTA of the genomes (gzipped ones decompressed, split with !), each one with its asm.json (--genomes.json,
+			// else the <sample id>.asm.json next to the FASTA file when it exists)
+			parts_ch = parts_ch.mix(INPUT_GENOMES(genomes.fasta, genomes.json)
+				.map({ g -> samplePart(g.meta.id, null, null, null, g.path, g.json) }))
 		}
 		samples_ch = parts_ch
 			.map({ s -> tuple(s.id, s) })

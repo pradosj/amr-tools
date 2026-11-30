@@ -93,11 +93,6 @@ def fastaSampleId(name: String) -> String {
 	return name.replaceAll(/\.(fasta|fa|fna)(\.gz)?$/, '')
 }
 
-// Sample id of an asm.json file: its name without the .asm.json (or .json) extension, as for the FASTA files
-def jsonSampleId(name: String) -> String {
-	return name.replaceAll(/(\.asm)?\.json$/, '')
-}
-
 // Paired-end Illumina file names end with _1, _2, _R1 or _R2 (optionally followed by _001)
 def illuminaRe() -> String {
 	return '_(R?)([12])(_[0-9][0-9][0-9])?\\.(fq|fastq)\\.gz$'
@@ -195,7 +190,7 @@ workflow INPUT_FASTA {
 workflow INPUT_GENOMES {
 	take:
 	fasta: String?    // FASTA files of the genomes (see INPUT_FASTA)
-	json: String?     // asm.json files of their assemblers (comma-separated paths, globs or URLs), matched to the FASTA files by sample id (jsonSampleId());
+	json: String?     // asm.json files of their assemblers (comma-separated paths, globs or URLs), matched to the FASTA files by sample id;
 	                  // when null, the <sample id>.asm.json next to each local FASTA file (not split with !), when it exists
 
 	main:
@@ -206,7 +201,7 @@ workflow INPUT_GENOMES {
 			.findAll({ f -> f.exists() })
 			.toList()
 	def json_ch = channel.fromList(json_files)
-		.map({ f -> record(meta: record(id: jsonSampleId(f.name)), json: f) })
+		.map({ f -> record(meta: record(id: f.name.replaceAll(/(\.asm)?\.json$/, '')), json: f) })
 	def genome_ch = INPUT_FASTA(fasta)
 		.join(json_ch, by: 'meta', remainder: true)
 		.filter({ r -> r.path != null })
@@ -214,3 +209,8 @@ workflow INPUT_GENOMES {
 	emit:
 	genomes: Channel<InputGenome> = genome_ch
 }
+
+
+
+
+
