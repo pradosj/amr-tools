@@ -17,10 +17,10 @@ nextflow run pradosj/amr-tools/wf/genome/qc --genomes.fasta='genomes/*.fasta' --
 ```
 
 The sample id is taken from the file names: the reads of a sample are aligned on the assembly with the same sample id. Reads are optional.
-By default, the topology of the contigs (circular or linear) given by the assemblers is read from the `topology.json` of the `<sample id>.info` folder next to each FASTA file, when it exists (as published in `genomes/` by the assembly pipelines, e.g. `--genomes.fasta='results/genomes/*.fasta'`). Other info folders can be given with `--genomes.info` (e.g. `--genomes.info='other/*.info'`): a folder goes with the FASTA file of the same sample id (the folder name without `.info`); it is shown in the dashboard (topology of each contig, number of circular contigs).
+By default, the topology of the contigs (circular or linear) given by the assemblers is read from the `topology.json` of the `<sample id>.info` folder next to each FASTA file, when it exists (as published in `genomes/` by the assembly pipelines, e.g. `--genomes.fasta='results/genomes/*.fasta'`). Other info folders can be given with `--genomes.info` (e.g. `--genomes.info='other/*.info'`): a folder goes with the FASTA file of the same sample id (the folder name without `.info`); it goes to the QC statistics of the contigs (qc.json, not published).
 Options: `--genome_qc.checkm2.skip`, `--genome_qc.checkm2.args`, and `--db.basedir` / `--db.checkm2` (databases folder, see [Databases](../../README.md#databases)). The CheckM2 database is downloaded when missing from the databases folder (`results/db` by default).
 
-Outputs: `genomes/<sample_id>__none.qc/checkm2_quality.tsv`, `genomes/<sample_id>__none.qc/qc_report.html` (dashboard of the assembly: statistics, reads alignment, depth and topology of each contig), `reports/genomes_multiqc.{txt,xlsx}` and `db/checkm2` when the database is downloaded (found by the next runs in the default databases folder `results/db`).
+Outputs: `genomes/<sample_id>__none.qc/checkm2_quality.tsv`, `reports/genomes_multiqc.{txt,xlsx}` and `db/checkm2` when the database is downloaded (found by the next runs in the default databases folder `results/db`).
 
 # Test the pipeline
 

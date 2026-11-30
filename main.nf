@@ -295,7 +295,6 @@ workflow {
 
 	genomes              = asm_rec
 	genomes_checkm2      = asm_qc_ch.checkm2
-	genomes_qc_report    = asm_qc_ch.report
 	genomes_multiqc      = asm_qc_ch.multiqc
 
 	amr_genomes  = amr_annot_ch.assemblies_amr
@@ -333,9 +332,6 @@ output {
 	}
 	genomes_checkm2: Channel<Record> {
 		path { r -> r.path >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/checkm2_quality.tsv" }
-	}
-	genomes_qc_report: Channel<Record> {
-		path { r -> r.html >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/qc_report.html" }
 	}
 	genomes_multiqc: Channel<Record> {
 		path { r ->

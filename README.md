@@ -112,7 +112,7 @@ The output folder `results` has the following organization:
 
  - `results/db`: databases built by the run (`checkm2/`, `org_db/`, `amrfinderplus/`), found by the next runs with the default `--db.basedir`
  
- - `results/genomes`: FASTA of the genomes (assembled or given) (`<sample>__<assembler>.fasta`), their info folder (`<sample>__<assembler>.info/`: `assembler.json`, `{ "strategy": "<strategy>", "args": { "<tool>": "<args>", ... } }`, and `topology.json`, the topology of the contigs given by the assembler, `[ { "contig_id": "<contig>", "topology": "circular" | "linear" } ]`, a contig missing when its topology is unknown, empty for spades; not for the given genomes: their info folder, given by --genomes.info or the genome_info column, is not published), the assembler folder with `--verbose` (`.output`), and the QC results (`.qc/`: CheckM2, dashboard)
+ - `results/genomes`: FASTA of the genomes (assembled or given) (`<sample>__<assembler>.fasta`), their info folder (`<sample>__<assembler>.info/`: `assembler.json`, `{ "strategy": "<strategy>", "args": { "<tool>": "<args>", ... } }`, and `topology.json`, the topology of the contigs given by the assembler, `[ { "contig_id": "<contig>", "topology": "circular" | "linear" } ]`, a contig missing when its topology is unknown, empty for spades; not for the given genomes: their info folder, given by --genomes.info or the genome_info column, is not published), the assembler folder with `--verbose` (`.output`), and the QC results (`.qc/`: CheckM2)
 
  - `results/reads`: filtered reads
 

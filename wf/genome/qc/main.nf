@@ -53,7 +53,6 @@ workflow {
 	publish:
 	db = dbs.built
 	genomes_checkm2 = qc.checkm2
-	genomes_qc_report = qc.report
 	genomes_multiqc = qc.multiqc
 }
 
@@ -63,9 +62,6 @@ output {
 	}
 	genomes_checkm2: Channel<Record> {
 		path { r -> r.path >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/checkm2_quality.tsv" }
-	}
-	genomes_qc_report: Channel<Record> {
-		path { r -> r.html >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/qc_report.html" }
 	}
 	genomes_multiqc: Channel<Record> {
 		path { r ->

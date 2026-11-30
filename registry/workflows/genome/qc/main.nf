@@ -8,7 +8,6 @@ include { SAMTOOLS_COVERAGE as SAMTOOLS_COVERAGE_SHORT } from './modules/aln/sam
 include { BWA_MEM            } from './modules/aln/bwa/mem'
 include { BWA_INDEX          } from './modules/aln/bwa/index'
 include { CHECKM2_PREDICT    } from './modules/checkm2/predict'
-include { QUARTO_RENDER      } from './modules/r/quarto/render'
 include { MetaPath } from './subworkflows/input/main.nf'
 
 
@@ -156,15 +155,6 @@ workflow GENOME_QC {
 		assets
 	)
 
-	// HTML dashboard of each assembly
-	def report_ch = QUARTO_RENDER(qc_ch.map({ r -> record(
-		meta: r.meta,
-		template: file("${moduleDir}/assets/genome_qc_report.qmd"),
-		extra: assets,
-		files: [r.json],
-		args: "-P 'qc:${r.json.name}' -M 'title:Genome QC ${r.meta.id}__${r.meta.assembler_name}'"
-	) }))
-
 	// no table when there is no assembly
 	def multiqc_ch = GENOME_MULTIQC(
 		qc_ch.map({ r -> r.json }).collect().flatMap({ fs -> fs.isEmpty() ? [] : [fs.toList()] }),
@@ -175,7 +165,6 @@ workflow GENOME_QC {
 	long_alignments: Channel<Record>  = long_bam_ch.outputs     // records with fields meta, meta_ref, bam, bai
 	short_alignments: Channel<Record> = short_bam_ch.outputs    // records with fields meta, meta_ref, bam, bai
 	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, json (qc.json)
-	report: Channel<Record>           = report_ch         // records with fields meta, html (dashboard of each assembly)
 	multiqc: Channel<Record>          = multiqc_ch        // records with fields txt, xlsx
 	checkm2: Channel<MetaPath>        = checkm2_ch        // records with fields meta, path (quality_report.tsv)
 }
