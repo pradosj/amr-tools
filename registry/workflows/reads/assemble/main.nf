@@ -46,7 +46,7 @@ record AssembledGenome {
 	meta: Record           // the meta of its job
 	path: Path             // the assembly FASTA
 	dir: Path              // the assembler outputs folder
-	asm_info: Path         // asm.json (see ASM_INFO): the strategy, the args of the assembly tools and the topology of the contigs
+	info: Path             // info folder (see ASM_INFO): assembler.json (strategy, args of the assembly tools), topology.json
 	short_read1: Path?
 	short_read2: Path?
 	long_reads: Path?
@@ -81,14 +81,18 @@ def assemblyTopology(strategy: String, dir: Path) -> List<Map> {
 }
 
 
+// The info folder of an assembly: assembler.json (its strategy and the args of the assembly tools) and topology.json (the
+// topology of its contigs, see assemblyTopology()), written from the folder dir of its assembler
 process ASM_INFO {
 	input:
 	record(meta: Record?, dir: Path, strategy: String, args: Record?)
 	output:
-	record(meta: meta, asm_info: file('asm.json'))
-	exec:
-	def info = [strategy: strategy, args: args, topology: assemblyTopology(strategy, dir)]
-	task.workDir.resolve('asm.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(info)) + '\n'
+	record(meta: meta, info: file('info'))
+	exec:    // native task: the files are written by Nextflow, without a shell script
+	def info = task.workDir.resolve('info')
+	info.mkdirs()
+	info.resolve('assembler.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([strategy: strategy, args: args])) + '\n'
+	info.resolve('topology.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(assemblyTopology(strategy, dir))) + '\n'
 }
 
 
@@ -120,12 +124,12 @@ workflow READS_ASSEMBLE {
 		.mix(unicycler)
 		.mix(hybracter)
 
-	def asm_info_ch = ASM_INFO(
+	def info_ch = ASM_INFO(
 		assembly_ch.join(jobs.map({ j -> record(meta: j.meta, strategy: j.assembler, args: j.args) }), by: 'meta')
 	)
 
 	emit:
 	genomes: Channel<AssembledGenome> = assembly_ch
-		.join(asm_info_ch, by: 'meta')
+		.join(info_ch, by: 'meta')
 		.join(jobs.map({ j -> record(meta: j.meta, short_read1: j.short_read1, short_read2: j.short_read2, long_reads: j.long_reads) }), by: 'meta')
 }

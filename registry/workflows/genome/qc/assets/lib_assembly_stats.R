@@ -46,8 +46,8 @@ samtools_stats_summary <- function(stats_file) {
 #' Merge all the QC statistics of an assembly found in dir
 #'
 #' @param dir Folder holding assembly.fasta and, when available, {long,short}_reads.bam.stats (samtools stats),
-#'  {long,short}_reads.coverage.tsv (samtools coverage), checkm2_quality_report.tsv and assembly.json (the
-#'  asm.json of the assembler, see read_assembly_topology()).
+#'  {long,short}_reads.coverage.tsv (samtools coverage), checkm2_quality_report.tsv and assembly.info/topology.json
+#'  (the topology of the contigs given by the assembler, see read_assembly_topology()).
 #' @return A list: assembly (one row tibble: num_contig, total_len, min_len, median_len, max_len, N50, GC_pct,
 #'  long_meandepth, short_meandepth (mean depth of the contigs weighted by their length, NA without reads),
 #'  num_circular (number of circular contigs, NA when the assembler gives no topology),
@@ -71,7 +71,7 @@ merge_genome_qc_stats <- function(dir) {
 
 	# Add the topology of the contigs given by the assembler (circular or linear, NA when unknown)
 	contigs <- contigs |>
-	  left_join(read_assembly_topology(fs::path(dir,'assembly.json')),by = "contig_id")
+	  left_join(read_assembly_topology(fs::path(dir,'assembly.info','topology.json')),by = "contig_id")
 
 	# Compute summary assembly statistics from contigs
 	assembly <- contigs %>% 

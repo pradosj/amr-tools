@@ -44,13 +44,13 @@
         "description": "Path of the FASTA file of the genome (its assembly): the sample is not assembled",
         "meta": "genome_fasta"
       },
-      "genome_json": {
+      "genome_info": {
         "type": "string",
-        "format": "file-path",
+        "format": "directory-path",
         "exists": true,
-        "pattern": "^\\S+\\.json$",
-        "description": "Path of the asm.json of the assembler of genome_fasta (topology of the contigs: { \"topology\": [ { \"contig_id\": \"<contig>\", \"topology\": \"circular\" | \"linear\" } ] }), as published in genomes/ by the assembly pipelines",
-        "meta": "genome_json"
+        "pattern": "^\\S+\\.info$",
+        "description": "Path of the info folder of genome_fasta (assembler.json, topology.json: the topology of the contigs given by the assembler), as published in genomes/ by the assembly pipelines",
+        "meta": "genome_info"
       }
 
     }

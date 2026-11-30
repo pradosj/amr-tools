@@ -321,14 +321,13 @@ read_samtools_coverage <- function(f) {
 
 #' Topology of the contigs given by an assembler
 #'
-#' @param f The asm.json of the assembler (asm_info of the READS_ASSEMBLE modules):
-#'  `{ "topology": [ { "contig_id": "<contig>", "topology": "circular" | "linear" }, ... ] }`, a contig missing when
-#'  its topology is unknown.
+#' @param f The topology.json of the info folder of a genome (written by ASM_INFO of READS_ASSEMBLE):
+#'  `[ { "contig_id": "<contig>", "topology": "circular" | "linear" }, ... ]`, a contig missing when its topology is unknown.
 #' @return A tibble with contig_id and topology (circular or linear), empty when the file does not exist.
 read_assembly_topology <- function(f) {
 	expected_structure <- tibble(contig_id = character(0), topology = character(0))
 	if (!fs::file_exists(f)) return(expected_structure)
-	jsonlite::read_json(f, simplifyVector = TRUE)$topology |>
+	jsonlite::read_json(f, simplifyVector = TRUE) |>
 		as_tibble() |>
 		bind_rows(expected_structure) |>
 		select(contig_id, topology)

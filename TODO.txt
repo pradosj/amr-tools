@@ -1,5 +1,5 @@
 
-- Ajouter assembler name et assembler args aux json produits par les assemblers
+- Faire un multi-report des assembly QC
 
 - Add Kleborate module to run if the species is Klebsiella only 
 
@@ -13,9 +13,16 @@
    - commencer par faire un script qui cherche les SNPs et les jonctions dans un alignment minimap2 entre 2 genomes
 
 - Faire un pipeline de variant calling a partir des reads ONT sur un assemblage
+
 - Generer le VCF a partir du BAM pour chaque assemblage
 
 - Produire les informations de circularité des contigs dans les assemblers et les ajouter a info
+
+- Regarder si on peut ajouter les outils de bernice: Bakta, panaroo, et ska.rust
+
+- Accélérer orgfinder avec une preselection des génomes avant le FastAni...Et introduire plus de genomes
+
+- Dans le rapport final de l'identification des espèces, donner les informations sur les identification alternatives possible
 
 - Ajouter REsfinder et plasmid finder au databases ?
 - Ajouter une database RepA et Inc pour la rotation des plasmids et des chromosomes
@@ -26,6 +33,8 @@
 
 - Comme nous avons un workflow INPUT_FASTA, en faire un pour INPUT_READS qu'on utilise 
   a chaque fois pour aggreger des reads, les filtrer et runner un QC ? 
+
+- Voir si on a interet a utiliser filtlong à la place de reads_subsample pour gagner en rapidité
 
 
 ## Pipeline concepts

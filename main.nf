@@ -27,7 +27,7 @@ record ReadsParams {
 // Input genomes given as glob patterns, the sample id is taken from the file names
 record GenomesParams {
 	fasta: String?    // FASTA files of the genomes
-	json: String?     // asm.json files of their assemblers (topology of the contigs), matched to the FASTA files by sample id
+	info: String?     // info folders of the genomes (assembler.json, topology.json), matched to the FASTA files by sample id
 }
 
 params {
@@ -35,7 +35,7 @@ params {
 	db:      DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
 	csv:     Path? = null
 	reads:   ReadsParams = record(ont: null, illumina: null)
-	genomes: GenomesParams = record(fasta: null, json: null)
+	genomes: GenomesParams = record(fasta: null, info: null)
 	no_reads_filter: Boolean = false   // work with the given reads
 	no_reads_qc: Boolean = false
 	reads_filter: ReadsFilterParams = record(long_limit: 1_000_000_000, short_limit: 1_000_000_000, chopper_args: '--quality 15 --minlength 200')
@@ -55,12 +55,12 @@ params {
 }
 
 
-// The files of a genome: FASTA (path), assembler folder (dir) and asm.json of the assembler (asm_info)
+// The files of a genome: FASTA (path), assembler folder (dir) and info folder (info: assembler.json, topology.json)
 record GenomeFiles {
 	meta: Record?
 	path: Path
 	dir: Path?
-	asm_info: Path?
+	info: Path?
 }
 
 // Input files of a sample
@@ -70,11 +70,11 @@ record Sample {
 	reads_short_1: Path?
 	reads_short_2: Path?
 	genome_fasta: Path?
-	genome_json: Path?    // asm.json of the assembler of genome_fasta
+	genome_info: Path?    // info folder of genome_fasta (assembler.json, topology.json)
 }
 
-def samplePart(id: String, reads_long: Path?, reads_short_1: Path?, reads_short_2: Path?, genome_fasta: Path?, genome_json: Path?) -> Sample {
-	return record(id: id, reads_long: reads_long, reads_short_1: reads_short_1, reads_short_2: reads_short_2, genome_fasta: genome_fasta, genome_json: genome_json)
+def samplePart(id: String, reads_long: Path?, reads_short_1: Path?, reads_short_2: Path?, genome_fasta: Path?, genome_info: Path?) -> Sample {
+	return record(id: id, reads_long: reads_long, reads_short_1: reads_short_1, reads_short_2: reads_short_2, genome_fasta: genome_fasta, genome_info: genome_info)
 }
 
 // The file given for a field of a sample: each input file must be given only once
@@ -95,7 +95,7 @@ def mergeSample(id: String, parts: Bag<Sample>) -> Sample {
 		reads_short_1: uniqueFile(id, 'reads_short_1', parts.collect({ p -> p.reads_short_1 }).findAll({ f -> f }).toList()),
 		reads_short_2: uniqueFile(id, 'reads_short_2', parts.collect({ p -> p.reads_short_2 }).findAll({ f -> f }).toList()),
 		genome_fasta: uniqueFile(id, 'genome_fasta', parts.collect({ p -> p.genome_fasta }).findAll({ f -> f }).toList()),
-		genome_json: uniqueFile(id, 'genome_json', parts.collect({ p -> p.genome_json }).findAll({ f -> f }).toList())
+		genome_info: uniqueFile(id, 'genome_info', parts.collect({ p -> p.genome_info }).findAll({ f -> f }).toList())
 	)
 }
 
@@ -107,12 +107,12 @@ def sampleFromRow(row: Map) -> Sample {
 		row.reads_short_1 ? file(row.reads_short_1 as String) : null,
 		row.reads_short_2 ? file(row.reads_short_2 as String) : null,
 		row.genome_fasta ? file(row.genome_fasta as String) : null,
-		row.genome_json ? file(row.genome_json as String) : null
+		row.genome_info ? file(row.genome_info as String) : null
 	)
 }
 
 
-// Samples given with --csv, or found from the --reads.ont, --reads.illumina, --genomes.fasta and --genomes.json lists of glob patterns and URLs
+// Samples given with --csv, or found from the --reads.ont, --reads.illumina, --genomes.fasta and --genomes.info lists of glob patterns and URLs
 workflow SAMPLES {
 	take:
 	csv: Path?
@@ -139,10 +139,10 @@ workflow SAMPLES {
 				}))
 		}
 		if (genomes.fasta) {
-			// the FASTA of the genomes (gzipped ones decompressed, split with !), each one with its asm.json (--genomes.json,
-			// else the <sample id>.asm.json next to the FASTA file when it exists)
-			parts_ch = parts_ch.mix(INPUT_GENOMES(genomes.fasta, genomes.json)
-				.map({ g -> samplePart(g.meta.id, null, null, null, g.path, g.json) }))
+			// the FASTA of the genomes (gzipped ones decompressed, split with !), each one with its info folder (--genomes.info,
+			// else the <sample id>.info folder next to the FASTA file when it exists)
+			parts_ch = parts_ch.mix(INPUT_GENOMES(genomes.fasta, genomes.info)
+				.map({ g -> samplePart(g.meta.id, null, null, null, g.path, g.info) }))
 		}
 		samples_ch = parts_ch
 			.map({ s -> tuple(s.id, s) })
@@ -235,18 +235,18 @@ workflow {
 				.map({ r -> record(meta: r.meta, path: r.fasta) })
 		).map({ r -> record(meta: r.meta, fasta: r.file) }))
 
-	// The FASTA of the given genomes (path) with the asm.json given for them (asm_info, null when not given), identified by a
+	// The FASTA of the given genomes (path) with the info folder given for them (info, null when not given), identified by a
 	// meta record holding both id (sample id) and assembler_name ('none')
 	def given_info_ch = samples
-		.filter({ s -> s.genome_fasta && s.genome_json })
-		.map({ s -> record(meta: record(id: s.id), asm_info: s.genome_json) })
+		.filter({ s -> s.genome_fasta && s.genome_info })
+		.map({ s -> record(meta: record(id: s.id), info: s.genome_info) })
 	def given_genome_ch = given_asm_ch
 		.join(given_info_ch, by: 'meta', remainder: true)
 		.filter({ r -> r.fasta != null })
-		.map({ r -> record(meta: r.meta + record(assembler_name: 'none'), path: r.fasta, asm_info: r.asm_info) })
-	// all the genomes: FASTA (path), assembler folder (dir, null for the given genomes) and asm.json of the assembler (asm_info)
-	def given_rec: Channel<GenomeFiles> = given_genome_ch.map({ r -> record(meta: r.meta, path: r.path, dir: null, asm_info: r.asm_info) })
-	def asm_rec = given_rec.mix(assemblies.map({ r -> record(meta: r.meta, path: r.path, dir: r.dir, asm_info: r.asm_info) }))
+		.map({ r -> record(meta: r.meta + record(assembler_name: 'none'), path: r.fasta, info: r.info) })
+	// all the genomes: FASTA (path), assembler folder (dir, null for the given genomes) and info folder (info)
+	def given_rec: Channel<GenomeFiles> = given_genome_ch.map({ r -> record(meta: r.meta, path: r.path, dir: null, info: r.info) })
+	def asm_rec = given_rec.mix(assemblies.map({ r -> record(meta: r.meta, path: r.path, dir: r.dir, info: r.info) }))
 
 	// Each genome with the reads of its sample: the assembled genomes carry them, the given genomes (a single one by
 	// sample) are joined with the reads of their sample
@@ -261,7 +261,7 @@ workflow {
 			short_read1: r.read1,
 			short_read2: r.read2,
 			long_reads: r.reads,
-			asm_info: r.asm.asm_info
+			info: r.asm.info
 		) })
 	def asm_qc_input = given_qc_input.mix(assemblies)
 
@@ -327,7 +327,7 @@ output {
 		mode "copy" //because link is problematic
 		path { r ->
 			r.path >> "genomes/${r.meta.id}__${r.meta.assembler_name}.fasta"
-			r.asm_info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.asm.json"    // what the assembler tells of the contigs (topology), when it does
+			r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info"    // info folder: assembler.json, topology.json (none for the given genomes)
 			r.dir >> (params.verbose ? "genomes/${r.meta.id}__${r.meta.assembler_name}.output" : null)    // assembler folder (none for the given genomes)
 		}
 	}

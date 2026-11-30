@@ -11,7 +11,7 @@ record ReadsParams {
 
 record GenomesParams {
 	fasta: String?
-	json: String?    // asm.json files of the assemblers (topology of the contigs), matched to the FASTA files by sample id
+	info: String?    // info folders of the genomes (assembler.json, topology.json), matched to the FASTA files by sample id
 }
 
 
@@ -32,11 +32,11 @@ record IdPath {
 	path: Path
 }
 
-// A genome given as input: the FASTA file of its assembly, and the asm.json of its assembler (topology of the contigs, null when not given)
+// A genome given as input: the FASTA file of its assembly, and its info folder (assembler.json, topology.json; null when not given)
 record InputGenome {
 	meta: IdMeta
 	path: Path
-	json: Path?
+	info: Path?
 }
 
 // Illumina reads (read2 null for single-end reads)
@@ -190,20 +190,20 @@ workflow INPUT_FASTA {
 workflow INPUT_GENOMES {
 	take:
 	fasta: String?    // FASTA files of the genomes (see INPUT_FASTA)
-	json: String?     // asm.json files of their assemblers (comma-separated paths, globs or URLs), matched to the FASTA files by sample id;
-	                  // when null, the <sample id>.asm.json next to each local FASTA file (not split with !), when it exists
+	info: String?     // info folders of the genomes (comma-separated paths or globs), matched to the FASTA files by sample id (the folder
+	                  // name without .info); when null, the <sample id>.info folder next to each local FASTA file (not split with !), when it exists
 
 	main:
-	def json_files = json
-		? pathList(json)
+	def info_dirs = info
+		? patternList(info).collectMany({ p -> files(p, type: 'dir').toSorted() }).toList()
 		: pathList(patternList(fasta ?: '').findAll({ p -> !p.endsWith('!') && !(p ==~ /^[a-z]+:\/\/.*/) }).join(','))
-			.collect({ f -> f.resolveSibling("${fastaSampleId(f.name)}.asm.json") })
-			.findAll({ f -> f.exists() })
+			.collect({ f -> f.resolveSibling("${fastaSampleId(f.name)}.info") })
+			.findAll({ f -> f.isDirectory() })
 			.toList()
-	def json_ch = channel.fromList(json_files)
-		.map({ f -> record(meta: record(id: f.name.replaceAll(/(\.asm)?\.json$/, '')), json: f) })
+	def info_ch = channel.fromList(info_dirs)
+		.map({ f -> record(meta: record(id: f.name.replaceAll(/\.info$/, '')), info: f) })
 	def genome_ch = INPUT_FASTA(fasta)
-		.join(json_ch, by: 'meta', remainder: true)
+		.join(info_ch, by: 'meta', remainder: true)
 		.filter({ r -> r.path != null })
 
 	emit:

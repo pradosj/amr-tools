@@ -9,7 +9,7 @@ include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and GENOME_QC options
 params {
 	db: DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
-	genomes: GenomesParams = record(fasta: null, json: null)
+	genomes: GenomesParams = record(fasta: null, info: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
 	genome_qc: GenomeQcParams = record(checkm2: record(skip: false, args: ''))
 }
@@ -20,9 +20,9 @@ workflow {
 	validateParameters()
 	log.info(paramsSummaryLog(workflow))
 
-	// the FASTA of each genome, with the asm.json of its assembler given with --genomes.json (null when not given)
-	def genomes = INPUT_GENOMES(params.genomes?.fasta, params.genomes?.json)
-		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), path: r.path, json: r.json) })
+	// the FASTA of each genome, with its info folder (--genomes.info, else the <sample id>.info folder next to the FASTA file; null when none)
+	def genomes = INPUT_GENOMES(params.genomes?.fasta, params.genomes?.info)
+		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), path: r.path, info: r.info) })
 	def reads = INPUT_READS(params.reads?.ont, params.reads?.illumina)
 
 	// Each genome with the reads of its sample
@@ -37,7 +37,7 @@ workflow {
 			short_read1: r.read1,
 			short_read2: r.read2,
 			long_reads: r.reads,
-			asm_info: r.asm.json
+			info: r.asm.info
 		) })
 
 	def dbs = DATABASES(params.db, (params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? [] : [Db.CHECKM2]).toSet())
