@@ -324,13 +324,23 @@ read_samtools_coverage <- function(f) {
 #' @param f The topology.json of the info folder of a genome (written by ASM_INFO of READS_ASSEMBLE):
 #'  `[ { "contig_id": "<contig>", "topology": "circular" | "linear" }, ... ]`, a contig missing when its topology is unknown.
 #' @return A tibble with contig_id and topology (circular or linear), empty when the file does not exist.
-read_assembly_topology <- function(f) {
+read_info_topology <- function(f) {
 	expected_structure <- tibble(contig_id = character(0), topology = character(0))
 	if (!fs::file_exists(f)) return(expected_structure)
 	jsonlite::read_json(f, simplifyVector = TRUE) |>
 		as_tibble() |>
 		bind_rows(expected_structure) |>
 		select(contig_id, topology)
+}
+
+#' Assembler of a genome, written in its info folder
+#'
+#' @param f The assembler.json of the info folder of a genome (written by ASM_INFO of READS_ASSEMBLE):
+#'  `{ "strategy": "<strategy>", "args": { "<tool>": "<args>", ... } }`.
+#' @return The content of the file as a list (strategy, args), an empty list when the file does not exist.
+read_info_assembler <- function(f) {
+	if (!fs::file_exists(f)) return(list())
+	jsonlite::read_json(f)
 }
 
 #' Completeness and contamination of a CheckM2 result

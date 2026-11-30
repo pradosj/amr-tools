@@ -61,8 +61,8 @@ process MERGE_QC_STATS {
 	source("assets/lib_io.R")
 	source("assets/lib_assembly_stats.R")
 	qc <- merge_genome_qc_stats("./stats")
-	qc[['meta']][['id']] <- '${meta.id}'
-	qc[['meta']][['assembler_name']] <- '${meta.assembler_name}'
+	pluck(qc,"meta","id") <- '${meta.id}'
+	pluck(qc,"meta","assembler_name") <- '${meta.assembler_name}'
 	jsonlite::write_json(qc, "qc.json", auto_unbox = TRUE, na = "null", null = "null", digits = NA, pretty = TRUE)
 	"""
 	stub:

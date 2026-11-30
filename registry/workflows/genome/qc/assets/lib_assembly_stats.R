@@ -47,31 +47,26 @@ samtools_stats_summary <- function(stats_file) {
 #'
 #' @param dir Folder holding assembly.fasta and, when available, {long,short}_reads.bam.stats (samtools stats),
 #'  {long,short}_reads.coverage.tsv (samtools coverage), checkm2_quality_report.tsv and assembly.info/topology.json
-#'  (the topology of the contigs given by the assembler, see read_assembly_topology()).
+#'  (the topology of the contigs given by the assembler, see read_info_topology()).
 #' @return A list: assembly (one row tibble: num_contig, total_len, min_len, median_len, max_len, N50, GC_pct,
 #'  long_meandepth, short_meandepth (mean depth of the contigs weighted by their length, NA without reads),
-#'  num_circular (number of circular contigs, NA when the assembler gives no topology),
 #'  checkm2.Completeness, checkm2.Contamination, checkm2.Average_Gene_Length (NA without CheckM2)), contigs
 #'  (see fa_extract_contigs_stats(), plus long_meandepth, short_meandepth and topology: circular, linear or NA),
 #'  long_reads and short_reads
 #'  (see samtools_stats_summary()).
 merge_genome_qc_stats <- function(dir) {
   
-  # Get basic contigs statistics from the sequence
-	contigs <- fa_extract_contigs_stats(fs::path(dir,'assembly.fasta'))
-	
-	# Add read coverage statistics to the contigs
+	# Extract contigs stats
 	contigs <- local({
+		contigs <- fa_extract_contigs_stats(fs::path(dir,'assembly.fasta'))
 	  long_cov <- read_samtools_coverage(fs::path(dir,'long_reads.coverage.tsv'))
 	  short_cov <- read_samtools_coverage(fs::path(dir,'short_reads.coverage.tsv'))
+	  topo <- read_info_topology(fs::path(dir,'assembly.info','topology.json'))
 	  contigs |>
 	    left_join(select(long_cov,contig_id,long_meandepth = meandepth),by = "contig_id") |>
-	    left_join(select(short_cov,contig_id,short_meandepth = meandepth),by = "contig_id")
+	    left_join(select(short_cov,contig_id,short_meandepth = meandepth),by = "contig_id") |>
+	  	left_join(select(topo,contig_id,topology),by = "contig_id")
 	})
-
-	# Add the topology of the contigs given by the assembler (circular or linear, NA when unknown)
-	contigs <- contigs |>
-	  left_join(read_assembly_topology(fs::path(dir,'assembly.info','topology.json')),by = "contig_id")
 
 	# Compute summary assembly statistics from contigs
 	assembly <- contigs %>% 
@@ -84,10 +79,9 @@ merge_genome_qc_stats <- function(dir) {
 	    N50 = N50(length),
 	    GC_pct = 100 * sum(GC_count) / total_len,
 	    long_meandepth = weighted.mean(long_meandepth,length),
-	    short_meandepth = weighted.mean(short_meandepth,length),
-	    num_circular = if (all(is.na(topology))) NA_integer_ else sum(topology == "circular", na.rm = TRUE)
+	    short_meandepth = weighted.mean(short_meandepth,length)
     )
-
+	
 	# Add checkm2 results
 	assembly$checkm2 <- list(read_checkm2_quality_tsv(fs::path(dir,'checkm2_quality_report.tsv')))
 	assembly <- unnest(assembly,checkm2,keep_empty=TRUE,names_sep=".")

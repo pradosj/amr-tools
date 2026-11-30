@@ -101,12 +101,6 @@ list(icon = "list-ol", color = "primary", value = fmt_num(stats$num_contig))
 
 ```{r}
 #| content: valuebox
-#| title: "Circular contigs"
-list(icon = "arrow-repeat", color = "primary", value = fmt_num(stats$num_circular))
-```
-
-```{r}
-#| content: valuebox
 #| title: "N50"
 list(icon = "bar-chart", color = "primary", value = fmt_num(stats$N50, " bp"))
 ```

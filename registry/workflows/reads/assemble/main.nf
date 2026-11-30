@@ -84,6 +84,7 @@ def assemblyTopology(strategy: String, dir: Path) -> List<Map> {
 // The info folder of an assembly: assembler.json (its strategy and the args of the assembly tools) and topology.json (the
 // topology of its contigs, see assemblyTopology()), written from the folder dir of its assembler
 process ASM_INFO {
+	label 'local'
 	input:
 	record(meta: Record?, dir: Path, strategy: String, args: Record?)
 	output:
