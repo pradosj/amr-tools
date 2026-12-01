@@ -219,8 +219,9 @@ output {
 	}
 	genomes_multiqc: Channel<Record> {
 		path { r ->
-			r.txt >> "reports/genomes_multiqc.txt"
-			r.xlsx >> "reports/genomes_multiqc.xlsx"
+			r.xlsx >> "reports/genomes_multiqc.xlsx"    // sheets assemblies and contigs
+			r.asm_txt >> "reports/genomes_multiqc_assemblies.txt"
+			r.ctg_txt >> "reports/genomes_multiqc_contigs.txt"
 		}
 	}
 

@@ -88,7 +88,7 @@ process GENOME_MULTIQC {
 	output:
 	record(
 		xlsx: file('multiqc.xlsx'),
-		asm_txt: file('multiqc_assemblies.txt')
+		asm_txt: file('multiqc_assemblies.txt'),
 		ctg_txt: file('multiqc_contigs.txt')
 	)
 	script:
@@ -100,11 +100,10 @@ process GENOME_MULTIQC {
 	A |> openxlsx::write.xlsx("multiqc.xlsx")
 	A[['assemblies']] |> write_tsv(file="multiqc_assemblies.txt")
 	A[['contigs']] |> write_tsv(file="multiqc_contigs.txt")
-	
 	"""
 	stub:
 	"""
-	touch assemblies_multiqc.xlsx assemblies_multiqc.txt
+	touch multiqc.xlsx multiqc_assemblies.txt multiqc_contigs.txt
 	"""
 }
 
@@ -170,7 +169,7 @@ workflow GENOME_QC {
 	long_alignments: Channel<Record>  = long_bam_ch.outputs     // records with fields meta, meta_ref, bam, bai
 	short_alignments: Channel<Record> = short_bam_ch.outputs    // records with fields meta, meta_ref, bam, bai
 	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, rds (qc.rds), json (qc.json, the same list)
-	multiqc: Channel<Record>          = multiqc_ch        // records with fields txt, xlsx
+	multiqc: Channel<Record>          = multiqc_ch        // records with fields xlsx (sheets assemblies, contigs), asm_txt, ctg_txt
 	checkm2: Channel<MetaPath>        = checkm2_ch        // records with fields meta, path (quality_report.tsv)
 }
 

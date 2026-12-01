@@ -94,12 +94,13 @@ merge_genome_qc_stats <- function(dir) {
 	)
 }
 
-#' Table of the QC statistics of assemblies, one row per assembly
+#' Tables of the QC statistics of assemblies
 #'
 #' @param files The qc.rds files of MERGE_QC_STATS (the lists of merge_genome_qc_stats() with meta: id, assembler_name).
-#' @return A tibble with id, assembler_name, the columns of assembly (checkm2.* included), then the columns of
-#'  long_reads and short_reads (without depth_hist) prefixed by long_reads. and short_reads., sorted by id
-#'  and assembler_name.
+#' @return A list of two tibbles: assemblies (one row per assembly: the columns of meta, assembly, short_reads and
+#'  long_reads prefixed by their block name, e.g. meta.id, assembly.N50, long_reads.pct_mapped; without depth_hist,
+#'  assembly.median_len and assembly.checkm2.Average_Gene_Length) and contigs (one row per contig: meta.id,
+#'  meta.assembler_name and the columns of contigs).
 aggregate_assembly_stats <- function(files) {
 		qc <- tibble(qc=map(files,readRDS))
 		
