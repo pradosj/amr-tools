@@ -16,12 +16,11 @@ process SELECT_ROTATION_ORIGINS {
 
 	input:
 	record(meta: Record?, fasta: Path, blast: Path)
-	assets: Path    // the assets folder of the workflow (lib_io.R, lib_blast.R, lib_rotation_origins.R)
 
 	stage:
 	stageAs(fasta, 'genomes.fasta')
 	stageAs(blast, 'genomes.self.blastn')
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 
 	output:
 	record(meta: meta, path: file('origins.fasta'))
@@ -65,8 +64,7 @@ workflow FIND_ROTATION_ORIGINS {
 	def origins_ch = SELECT_ROTATION_ORIGINS(
 		fasta_ch
 			.combine(self_ch)
-			.map({ f, b -> record(meta: f.meta, fasta: f.path, blast: b.path) }),
-		file("${moduleDir}/assets")
+			.map({ f, b -> record(meta: f.meta, fasta: f.path, blast: b.path) })
 	)
 
 	emit:

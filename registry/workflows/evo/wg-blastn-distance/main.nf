@@ -16,12 +16,11 @@ process GENOME_DISTANCE {
 
 	input:
 	record(meta: Record?, blast6: MetaPath, genomes_tsv: MetaPath, min_len: Integer)
-	assets: Path
 
 	stage:
 	stageAs(blast6.path, 'genomes.self.blastn')
 	stageAs(genomes_tsv.path, 'genomes.tsv')
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 
 	output:
 	record(meta: meta, graph: file('distance_graph.rds'), distances: file('distance.tsv'))
@@ -60,8 +59,7 @@ workflow WG_BLASTN_DISTANCE {
 	def db_ch = MAKEBLASTDB(cat_ch.fasta)
 	def blastn_ch = BLASTN(cat_ch.fasta.combine(ref: db_ch, args: blastn_args ?: '-perc_identity 70 -evalue 1e-3 -subject_besthit -max_target_seqs 1000000'))
 	def distance_ch = GENOME_DISTANCE(
-		channel.value(record(min_len: min_len ?: 1000)).combine(blast6: blastn_ch, genomes_tsv: cat_ch.tsv),
-		file("${moduleDir}/assets")
+		channel.value(record(min_len: min_len ?: 1000)).combine(blast6: blastn_ch, genomes_tsv: cat_ch.tsv)
 	)
 
 	def report_ch = QUARTO_RENDER(distance_ch.map({ r -> record(

@@ -63,9 +63,8 @@ process AMR_MULTIQC {
 	time 30.m
 	input:
 	record(assemblies: List<Path>, reads: List<Path>)    // RDS files of COMBINE_ASSEMBLY_ANNOT and AMR_COMBINE_READS
-	assets: Path    // the assets folder of the workflow (lib_io.R, lib_typing.R)
 	stage:
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(assemblies, 'assemblies/amr*.rds')
 	stageAs(reads, 'reads/amr*.rds')
 	output:
@@ -108,7 +107,6 @@ workflow AMR_ANNOT {
 	long_reads: Channel<LongReads>      // meta: record(id)
 
 	main:
-	def assets = file("${moduleDir}/assets")
 	def libs = [file("${moduleDir}/assets/lib_io.R"), file("${moduleDir}/assets/lib_typing.R")]    // sourced by the report template
 	def asm = AMR_ANNOT_ASSEMBLY(opts, org_db, amrfinderplus_db, assemblies)
 	def rds = AMR_ANNOT_READS(opts, short_reads, long_reads)
@@ -121,8 +119,7 @@ workflow AMR_ANNOT {
 			.flatMap({ rs -> rs.isEmpty() ? [] : [record(
 				assemblies: rs.findAll({ r -> r.assembly }).collect({ r -> r.rds as Path }).toSorted(),
 				reads: rs.findAll({ r -> !r.assembly }).collect({ r -> r.rds as Path }).toSorted()
-			)] }),
-		assets
+			)] })
 	)
 	def html_ch = RMD_RENDER(multiqc_ch.map({ r -> record(
 		template: file("${moduleDir}/assets/multireport.Rmd"),

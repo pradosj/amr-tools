@@ -23,12 +23,11 @@ process FASTANI_TO_ORGFINDER {
 
 	input:
 	record(meta: Record, fastani: Path, db_dir: Path)
-	assets: Path    // the assets folder of the workflow (fastani2orgfinder.R)
 
 	stage:
 	stageAs(fastani, 'input.fastani')
 	stageAs(db_dir, 'db')
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 
 	output:
 	record(
@@ -78,8 +77,7 @@ workflow ORGFINDER {
 		fastani_ch
 			.combine(db_dir: db.map({ d -> d.dir }))
 			.filter({ r -> r.db_dir != null })
-			.map({ r -> record(meta: r.meta, fastani: r.path, db_dir: r.db_dir) }),
-		file("${moduleDir}/assets")
+			.map({ r -> record(meta: r.meta, fastani: r.path, db_dir: r.db_dir) })
 	)
 
 	emit:

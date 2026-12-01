@@ -19,12 +19,11 @@ process CORE_GENES_SCHEMA {
 
 	input:
 	record(meta: Record?, blast6: MetaPath, fasta: MetaPath, n_core: Integer)
-	assets: Path
 
 	stage:
 	stageAs(blast6.path, 'genes.self.blastn')
 	stageAs(fasta.path, 'genes.fasta')
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 
 	output:
 	outputs = record(
@@ -82,8 +81,7 @@ workflow CORE_GENES_PYMLST {
 
 	// Core genes: find clusters in reciprocal graph spanning n_core genomes
 	def core_genes_ch = CORE_GENES_SCHEMA(
-		channel.value(record(n_core: n_core)).combine(blast6: blastn_ch, fasta: genes),
-		file("${moduleDir}/assets")
+		channel.value(record(n_core: n_core)).combine(blast6: blastn_ch, fasta: genes)
 	)
 
 	// pyMLST typing of the core genes

@@ -43,9 +43,8 @@ process MERGE_QC_STATS {
 	time 30.m
 	input:
 	record(meta: Record?, path: Path, info: Path?, long_stats: Path?, short_stats: Path?, long_cov: Path?, short_cov: Path?, checkm2: Path?)
-	assets: Path    // the assets folder of the workflow (lib_io.R, lib_assembly_stats.R)
 	stage:
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(path, 'stats/assembly.fasta')
 	stageAs(info, 'stats/assembly.info')
 	stageAs(long_stats, 'stats/long_reads.bam.stats')
@@ -81,9 +80,8 @@ process GENOME_MULTIQC {
 	time 30.m
 	input:
 	rds: List<Path>    // the qc.rds of each assembly
-	assets: Path    // the assets folder of the workflow (lib_io.R, lib_assembly_stats.R)
 	stage:
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(rds, 'stats/qc*.rds')
 	output:
 	record(
@@ -114,8 +112,6 @@ workflow GENOME_QC {
 	opts: Value<GenomeQcParams?>    // options, with the CheckM2 database (CheckM2 skipped when checkm2.skip is set or its db is null)
 
 	main:
-	def assets = file("${moduleDir}/assets")
-
 	// Short reads alignment on the BWA index of the assembly (indexed only when there are short reads), and statistics
 	def with_short_ch = genomes.filter({ g -> g.short_read1 })
 	def index_ch = BWA_INDEX(with_short_ch.map({ g -> record(meta: g.meta, path: g.path) }))
@@ -155,14 +151,12 @@ workflow GENOME_QC {
 			.join(short_stats_ch.map({ r -> record(meta: r.meta, short_stats: r.path) }), by: 'meta', remainder: true)
 			.join(long_cov_ch.map({ r -> record(meta: r.meta, long_cov: r.path) }), by: 'meta', remainder: true)
 			.join(short_cov_ch.map({ r -> record(meta: r.meta, short_cov: r.path) }), by: 'meta', remainder: true)
-			.join(checkm2_ch.map({ r -> record(meta: r.meta, checkm2: r.path) }), by: 'meta', remainder: true),
-		assets
+			.join(checkm2_ch.map({ r -> record(meta: r.meta, checkm2: r.path) }), by: 'meta', remainder: true)
 	)
 
 	// no table when there is no assembly
 	def multiqc_ch = GENOME_MULTIQC(
-		qc_ch.map({ r -> r.rds }).collect().flatMap({ fs -> fs.isEmpty() ? [] : [fs.toList()] }),
-		assets
+		qc_ch.map({ r -> r.rds }).collect().flatMap({ fs -> fs.isEmpty() ? [] : [fs.toList()] })
 	)
 
 	emit:

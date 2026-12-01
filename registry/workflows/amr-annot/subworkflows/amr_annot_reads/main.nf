@@ -42,9 +42,8 @@ process AMR_COMBINE_READS {
 	time 30.m
 	input:
 	record(meta: Record, resfinder_long: Path?, resfinder_short: Path?, plasmidfinder_long: Path?, plasmidfinder_short: Path?)
-	assets: Path    // the assets folder of the workflow (lib_io.R, lib_typing.R)
 	stage:
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(resfinder_long, 'reads_amr/resfinder_long')
 	stageAs(resfinder_short, 'reads_amr/resfinder_short')
 	stageAs(plasmidfinder_long, 'reads_amr/plasmidfinder_long')
@@ -98,8 +97,7 @@ workflow AMR_ANNOT_READS {
 		resfinder_long_ch.map({ r -> record(meta: r.meta, resfinder_long: r.dir) })
 			.join(resfinder_short_ch.map({ r -> record(meta: r.meta, resfinder_short: r.dir) }), by: 'meta', remainder: true)
 			.join(plasmidfinder_long_ch.map({ r -> record(meta: r.meta, plasmidfinder_long: r.dir) }), by: 'meta', remainder: true)
-			.join(plasmidfinder_short_ch.map({ r -> record(meta: r.meta, plasmidfinder_short: r.dir) }), by: 'meta', remainder: true),
-		file("${moduleDir}/assets")
+			.join(plasmidfinder_short_ch.map({ r -> record(meta: r.meta, plasmidfinder_short: r.dir) }), by: 'meta', remainder: true)
 	)
 
 	emit:

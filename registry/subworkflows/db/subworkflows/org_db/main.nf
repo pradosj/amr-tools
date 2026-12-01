@@ -82,12 +82,11 @@ process STEP3_DB_BUILD {
 	input:
 	ncbi_db: Path
 	taxdump: Path
-	assets: Path    // the assets folder of the subworkflow (db_build.R, lib_io.R)
 
 	stage:
 	stageAs(ncbi_db, 'ncbi_db')
 	stageAs(taxdump, 'taxdump')
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 
 	output:
 	record(
@@ -136,7 +135,7 @@ workflow ORG_DB_BUILD {
 		dir_name: 'taxdump'
 	)))
 
-	def db_built = STEP3_DB_BUILD(ncbi_db, taxdump, file("${moduleDir}/assets"))
+	def db_built = STEP3_DB_BUILD(ncbi_db, taxdump)
 
 	emit:
 	db: Value<OrgfinderDb> = db_built

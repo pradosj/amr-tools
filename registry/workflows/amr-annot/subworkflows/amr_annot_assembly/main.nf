@@ -49,9 +49,8 @@ process COMBINE_ASSEMBLY_ANNOT {
 	time 30.m
 	input:
 	record(meta: Record, fasta: Path, org_name: String?, orgfinder: Path?, amrfinderplus: Path?, resfinder: Path?, plasmidfinder: Path?, cgemlst: Path?, mobtyper: Path?, MLST: Path?, prokka: Path?)
-	assets: Path    // the assets folder of the workflow (lib_io.R, lib_typing.R)
 	stage:
-	stageAs(assets, 'assets')
+	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(fasta, 'assembly.fasta')
 	stageAs(orgfinder, 'amr/orgfinder')
 	stageAs(amrfinderplus, 'amr/amrfinderplus')
@@ -167,8 +166,7 @@ workflow AMR_ANNOT_ASSEMBLY {
 			.join(cgemlst_ch.map({ r -> record(meta: r.meta, cgemlst: r.dir) }), by: 'meta', remainder: true)
 			.join(mobtyper_ch.map({ r -> record(meta: r.meta, mobtyper: r.tsv) }), by: 'meta', remainder: true)
 			.join(MLST_ch.map({ r -> record(meta: r.meta, MLST: r.path) }), by: 'meta', remainder: true)
-			.join(prokka_ch.map({ r -> record(meta: r.meta, prokka: r.path) }), by: 'meta', remainder: true),
-		file("${moduleDir}/assets")
+			.join(prokka_ch.map({ r -> record(meta: r.meta, prokka: r.path) }), by: 'meta', remainder: true)
 	)
 	def combined_ch = assemblies
 		.map({ r -> record(meta: r.meta, fasta: r.fasta) })
