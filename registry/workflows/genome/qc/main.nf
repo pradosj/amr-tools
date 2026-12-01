@@ -87,8 +87,9 @@ process GENOME_MULTIQC {
 	stageAs(rds, 'stats/qc*.rds')
 	output:
 	record(
-		xlsx: file('assemblies_multiqc.xlsx'),
-		txt: file('assemblies_multiqc.txt')
+		xlsx: file('multiqc.xlsx'),
+		asm_txt: file('multiqc_assemblies.txt')
+		ctg_txt: file('multiqc_contigs.txt')
 	)
 	script:
 	"""
@@ -96,8 +97,10 @@ process GENOME_MULTIQC {
 	source("assets/lib_io.R")
 	source("assets/lib_assembly_stats.R")
 	A <- aggregate_assembly_stats(fs::dir_ls("stats", glob = "*.rds"))
-	A |> write.table(file="assemblies_multiqc.txt",sep="\\t",quote=FALSE,row.names=FALSE)
-	A |> openxlsx::write.xlsx("assemblies_multiqc.xlsx")
+	A |> openxlsx::write.xlsx("multiqc.xlsx")
+	A[['assemblies']] |> write_tsv(file="multiqc_assemblies.txt")
+	A[['contigs']] |> write_tsv(file="multiqc_contigs.txt")
+	
 	"""
 	stub:
 	"""

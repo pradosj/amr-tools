@@ -1,6 +1,8 @@
 
 - Faire un multi-report des assembly QC
 
+- Voir comment autoriser a nouveau les multi-fasta en input: peut-etre avec un pipeline de splitting de fasta ?
+
 - Add Kleborate module to run if the species is Klebsiella only 
 
 - Deplacer wf/amr-annot dans wf/genome/amr ? probleme si reads en input ?

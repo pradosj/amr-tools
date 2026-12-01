@@ -101,13 +101,19 @@ merge_genome_qc_stats <- function(dir) {
 #'  long_reads and short_reads (without depth_hist) prefixed by long_reads. and short_reads., sorted by id
 #'  and assembler_name.
 aggregate_assembly_stats <- function(files) {
-	files |>
-		map(function(f) {
-			qc <- readRDS(f)
-			reads <- function(r) qc[[r]] |> select(-depth_hist) |> rename_with(~ paste0(r, ".", .x))
-			tibble(id = qc$meta$id, assembler_name = qc$meta$assembler_name) |>
-				bind_cols(qc$assembly, reads("long_reads"), reads("short_reads"))
-		}) |>
-		bind_rows() |>
-		arrange(id, assembler_name)
+		qc <- tibble(qc=map(files,readRDS))
+		
+		assemblies <- qc %>% 
+			unnest_wider(qc) %>%
+			select(meta,assembly,short_reads,long_reads) %>% 
+			unnest_wider(everything(),names_sep=".") %>% 
+			select(!c(ends_with(".depth_hist"),assembly.checkm2.Average_Gene_Length,assembly.median_len))
+		
+		contigs <- qc %>% 
+			unnest_wider(qc) %>%
+			select(meta,contigs) %>% 
+			unnest_wider(meta,names_sep=".") %>% 
+			unnest(contigs)
+		
+		list(assemblies=assemblies,contigs=contigs)
 }
