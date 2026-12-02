@@ -277,12 +277,12 @@ output {
 		mode "copy" //because link is problematic
 		path { r ->
 			r.path >> "genomes/${r.meta.id}__${r.meta.assembler_name}.fasta"
-			r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info"    // info folder: assembler.json, topology.json (none for the given genomes)
 			r.dir >> (params.verbose ? "genomes/${r.meta.id}__${r.meta.assembler_name}.output" : null)    // assembler folder (none for the given genomes)
 		}
 	}
 	genomes_qc: Channel<Record> {
-		path { r -> r.json >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/qc.json" }
+		mode "copy"
+		path { r -> r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.json
 	}
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs

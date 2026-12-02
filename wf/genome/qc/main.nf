@@ -67,7 +67,8 @@ output {
 		path { r -> r.dir >> "db/${r.name}" }    // databases built by this run: use --db=<output dir>/db in the next runs
 	}
 	genomes_qc: Channel<Record> {
-		path { r -> r.json >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/qc.json" }
+		mode "copy"
+		path { r -> r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.json
 	}
 	genomes_multiqc: Channel<Record> {
 		path { r ->

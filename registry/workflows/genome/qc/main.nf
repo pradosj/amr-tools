@@ -34,7 +34,8 @@ record GenomeQcInput {
 }
 
 // Gather the QC statistics of an assembly (merge_genome_qc_stats() of lib_assembly_stats.R, plus the meta id and assembler_name):
-// qc.rds, read by GENOME_MULTIQC, and qc.json, the same list for the outputs
+// qc.rds, read by GENOME_MULTIQC, and qc.json, the same list for the outputs, written in a copy of the info folder of the genome
+// (info: the files of the info folder given, plus qc.json; the info folder of the genome as published by the pipelines)
 process MERGE_QC_STATS {
 	container "registry.gitlab.unige.ch/amr-genomics/rscript:v3"
 	label 'rscript'
@@ -53,7 +54,7 @@ process MERGE_QC_STATS {
 	stageAs(short_cov, 'stats/short_reads.coverage.tsv')
 	stageAs(checkm2, 'stats/checkm2_quality_report.tsv')
 	output:
-	record(meta: meta, rds: file('qc.rds'), json: file('qc.json'))
+	record(meta: meta, rds: file('qc.rds'), info: file('info'))
 	script:
 	"""
 	#!/usr/bin/env Rscript
@@ -63,11 +64,14 @@ process MERGE_QC_STATS {
 	pluck(qc,"meta","id") <- '${meta.id}'
 	pluck(qc,"meta","assembler_name") <- '${meta.assembler_name}'
 	saveRDS(qc, "qc.rds")
-	jsonlite::write_json(qc, "qc.json", auto_unbox = TRUE, na = "null", null = "null", digits = NA, pretty = TRUE)
+	dir.create("info")
+	file.copy(list.files("stats/assembly.info", full.names = TRUE), "info", recursive = TRUE)    # nothing without info folder
+	jsonlite::write_json(qc, "info/qc.json", auto_unbox = TRUE, na = "null", null = "null", digits = NA, pretty = TRUE)
 	"""
 	stub:
 	"""
-	touch qc.rds qc.json
+	mkdir info
+	touch qc.rds info/qc.json
 	"""
 }
 
@@ -164,7 +168,7 @@ workflow GENOME_QC {
 	emit:
 	long_alignments: Channel<Record>  = long_bam_ch.outputs     // records with fields meta, meta_ref, bam, bai
 	short_alignments: Channel<Record> = short_bam_ch.outputs    // records with fields meta, meta_ref, bam, bai
-	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, rds (qc.rds), json (qc.json, the same list)
+	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, rds (qc.rds), info (the info folder of the genome, with qc.json, the same list in JSON)
 	multiqc: Channel<Record>          = multiqc_ch        // records with fields rds, xlsx (sheets assemblies, contigs), asm_txt, ctg_txt
 	checkm2: Channel<MetaPath>        = checkm2_ch        // records with fields meta, path (quality_report.tsv)
 }
