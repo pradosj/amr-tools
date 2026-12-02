@@ -108,7 +108,7 @@ option `-output-dir`.
 
 The output folder `results` has the following organization:
 
- - `results/reports`: Folder containing final reports (`genomes_multiqc.xlsx`, `genomes_multiqc_assemblies.txt`, `genomes_multiqc_contigs.txt`, `multitable_genomes.tsv`, ...), with QC metrics and annotations
+ - `results/reports`: Folder containing final reports (`multitable.xlsx`, `multitable_genomes.tsv`, `multitable_contigs.tsv`, ...), with the annotations and the QC metrics of the genomes (CheckM2, reads alignments and depths, topology of the contigs)
 
  - `results/db`: databases built by the run (`checkm2/`, `org_db/`, `amrfinderplus/`), found by the next runs with the default `--db.basedir`
  

@@ -85,6 +85,7 @@ process GENOME_MULTIQC {
 	stageAs(rds, 'stats/qc*.rds')
 	output:
 	record(
+		rds: file('multiqc.rds'),    // the tables of aggregate_assembly_stats() (the sheets of multiqc.xlsx)
 		xlsx: file('multiqc.xlsx'),
 		asm_txt: file('multiqc_assemblies.txt'),
 		ctg_txt: file('multiqc_contigs.txt')
@@ -95,13 +96,14 @@ process GENOME_MULTIQC {
 	source("assets/lib_io.R")
 	source("assets/lib_assembly_stats.R")
 	A <- aggregate_assembly_stats(fs::dir_ls("stats", glob = "*.rds"))
+	saveRDS(A, "multiqc.rds")
 	A |> openxlsx::write.xlsx("multiqc.xlsx")
 	A[['assemblies']] |> write_tsv(file="multiqc_assemblies.txt")
 	A[['contigs']] |> write_tsv(file="multiqc_contigs.txt")
 	"""
 	stub:
 	"""
-	touch multiqc.xlsx multiqc_assemblies.txt multiqc_contigs.txt
+	touch multiqc.rds multiqc.xlsx multiqc_assemblies.txt multiqc_contigs.txt
 	"""
 }
 
@@ -163,7 +165,7 @@ workflow GENOME_QC {
 	long_alignments: Channel<Record>  = long_bam_ch.outputs     // records with fields meta, meta_ref, bam, bai
 	short_alignments: Channel<Record> = short_bam_ch.outputs    // records with fields meta, meta_ref, bam, bai
 	assembly_qc: Channel<Record>      = qc_ch             // records with fields meta, rds (qc.rds), json (qc.json, the same list)
-	multiqc: Channel<Record>          = multiqc_ch        // records with fields xlsx (sheets assemblies, contigs), asm_txt, ctg_txt
+	multiqc: Channel<Record>          = multiqc_ch        // records with fields rds, xlsx (sheets assemblies, contigs), asm_txt, ctg_txt
 	checkm2: Channel<MetaPath>        = checkm2_ch        // records with fields meta, path (quality_report.tsv)
 }
 

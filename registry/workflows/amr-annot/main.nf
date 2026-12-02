@@ -70,6 +70,7 @@ process AMR_MULTIQC {
 	output:
 	record(
 		rds: file('amr_multiqc.rds'),
+		tables_rds: file('multitable.rds'),    // the tables of amr_tables() (the sheets of multitable.xlsx)
 		xlsx: file('multitable.xlsx'),
 		assemblies_tsv: file('multitable_assemblies.tsv'),
 		contigs_tsv: file('multitable_contigs.tsv'),
@@ -84,6 +85,7 @@ process AMR_MULTIQC {
 	db <- db_aggregate(Sys.glob("assemblies/amr*.rds"),Sys.glob("reads/amr*.rds"))
 	saveRDS(db,"amr_multiqc.rds")
 	tbl <- amr_tables(db)
+	saveRDS(tbl,"multitable.rds")
 	openxlsx::write.xlsx(tbl,file="multitable.xlsx")
 	readr::write_tsv(tbl\$assemblies,file="multitable_assemblies.tsv")
 	readr::write_tsv(tbl\$contigs,file="multitable_contigs.tsv")
@@ -92,7 +94,7 @@ process AMR_MULTIQC {
 	"""
 	stub:
 	"""
-	touch amr_multiqc.rds multitable.xlsx multitable_assemblies.tsv multitable_contigs.tsv multitable_resistances.tsv multitable_plasmidfinder_hits.tsv
+	touch amr_multiqc.rds multitable.rds multitable.xlsx multitable_assemblies.tsv multitable_contigs.tsv multitable_resistances.tsv multitable_plasmidfinder_hits.tsv
 	"""
 }
 
@@ -130,5 +132,5 @@ workflow AMR_ANNOT {
 	emit:
 	assemblies_amr: Channel<Record> = asm.combined                                       // records with fields meta, fasta, fai, dir, rds
 	reads_amr: Channel<Record>      = rds.combined                                       // records with fields meta, dir, rds
-	multiqc: Channel<Record>        = multiqc_ch.combine(html_ch).map({ t, h -> t + record(html: h) })    // records with fields rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
+	multiqc: Channel<Record>        = multiqc_ch.combine(html_ch).map({ t, h -> t + record(html: h) })    // records with fields rds, tables_rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
 }

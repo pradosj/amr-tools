@@ -49,6 +49,61 @@ record GenomeFiles {
 	info: Path?
 }
 
+// The multitable of AMR_ANNOT (multitable.rds: tables assemblies, contigs, resistances, plasmidfinder_hits) with the QC of
+// the genomes of GENOME_QC (multiqc.rds: tables assemblies and contigs) joined to it: the assemblies get the QC columns
+// (assembly.*, short_reads.*, long_reads.*, without the statistics already given by AMR_ANNOT: number of contigs, total
+// length, N50, GC), the contigs their mean read depths and the topology given by the assembler (before the one of the FASTA
+// headers). Without QC (qc null), the multitable of AMR_ANNOT as is.
+process MULTITABLE_QC {
+	container "registry.gitlab.unige.ch/amr-genomics/rscript:v3"
+	label 'rscript'
+	memory 8.GB
+	cpus 2
+	time 30.m
+	input:
+	record(amr: Path, qc: Path?)    // the multitable.rds of AMR_ANNOT, the multiqc.rds of GENOME_QC (null without QC)
+	stage:
+	stageAs(amr, 'amr.rds')
+	stageAs(qc, 'qc.rds')
+	output:
+	record(
+		xlsx: file('multitable.xlsx'),
+		assemblies_tsv: file('multitable_assemblies.tsv'),
+		contigs_tsv: file('multitable_contigs.tsv'),
+		resistances_tsv: file('multitable_resistances.tsv'),
+		plasmidfinder_hits_tsv: file('multitable_plasmidfinder_hits.tsv')
+	)
+	script:
+	"""
+	#!/usr/bin/env Rscript
+	suppressMessages(library(tidyverse))
+	tbl <- readRDS("amr.rds")
+	if (file.exists("qc.rds")) {
+		qc <- readRDS("qc.rds")
+		tbl[["assemblies"]] <- tbl[["assemblies"]] |>
+			left_join(
+				qc[["assemblies"]] |> select(!any_of(c("assembly.num_contig", "assembly.total_len", "assembly.N50", "assembly.GC_pct"))),
+				by = c("meta.id", "meta.assembler_name"), relationship = "one-to-one"
+			)
+		tbl[["contigs"]] <- tbl[["contigs"]] |>
+			left_join(
+				qc[["contigs"]] |> select(meta.id, meta.assembler_name, contig_id, long_meandepth, short_meandepth, qc_topology = topology),
+				by = c("meta.id", "meta.assembler_name", "contig_id"), relationship = "one-to-one"
+			) |>
+			mutate(topology = coalesce(as.character(qc_topology), as.character(topology)), qc_topology = NULL)
+	}
+	openxlsx::write.xlsx(tbl, "multitable.xlsx")
+	write_tsv(tbl[["assemblies"]], "multitable_assemblies.tsv")
+	write_tsv(tbl[["contigs"]], "multitable_contigs.tsv")
+	write_tsv(tbl[["resistances"]], "multitable_resistances.tsv")
+	write_tsv(tbl[["plasmidfinder_hits"]], "multitable_plasmidfinder_hits.tsv")
+	"""
+	stub:
+	"""
+	touch multitable.xlsx multitable_assemblies.tsv multitable_contigs.tsv multitable_resistances.tsv multitable_plasmidfinder_hits.tsv
+	"""
+}
+
 
 workflow {
 	main:
@@ -165,6 +220,18 @@ workflow {
 	// Finally run AMR annotations
 	def amr_annot_ch = AMR_ANNOT(params.amr, dbs.org_db, dbs.amrfinderplus, asm_rec.map({ r -> record(meta: r.meta, fasta: r.path) }), sr_rec, lr_rec)
 
+	// The multitable of AMR_ANNOT with the QC of the genomes of GENOME_QC
+	// (published without the QC columns when GENOME_QC gives no table)
+	def multitable_ch = MULTITABLE_QC(
+		amr_annot_ch.multiqc.map({ r -> record(kind: 'amr', path: r.tables_rds) })
+			.mix(asm_qc_ch.multiqc.map({ r -> record(kind: 'qc', path: r.rds) }))
+			.collect()
+			.flatMap({ rs ->
+				def amr = rs.find({ r -> r.kind == 'amr' })
+				amr ? [record(amr: amr.path, qc: rs.find({ r -> r.kind == 'qc' })?.path)] : []
+			})
+	)
+
 	publish:
 	samplesheet = inputs.samplesheet
 	db = dbs.built
@@ -175,11 +242,11 @@ workflow {
 
 	genomes              = asm_rec
 	genomes_qc      = asm_qc_ch.assembly_qc
-	genomes_multiqc      = asm_qc_ch.multiqc
 
 	amr_genomes  = amr_annot_ch.assemblies_amr
 	amr_reads       = amr_annot_ch.reads_amr
 	amr_multiqc     = amr_annot_ch.multiqc
+	multitable      = multitable_ch
 }
 
 
@@ -217,14 +284,6 @@ output {
 	genomes_qc: Channel<Record> {
 		path { r -> r.json >> "genomes/${r.meta.id}__${r.meta.assembler_name}.qc/qc.json" }
 	}
-	genomes_multiqc: Channel<Record> {
-		path { r ->
-			r.xlsx >> "reports/genomes_multiqc.xlsx"    // sheets assemblies and contigs
-			r.asm_txt >> "reports/genomes_multiqc_assemblies.txt"
-			r.ctg_txt >> "reports/genomes_multiqc_contigs.txt"
-		}
-	}
-
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
 		path { r ->
@@ -241,6 +300,10 @@ output {
 		path { r ->
 			r.html >> "reports/report.html"
 			r.rds >> "reports/amr_multiqc.rds"    // AMR results of all the assemblies and samples, as read by lib_typing.R
+		}
+	}
+	multitable: Channel<Record> {    // the multitable of AMR_ANNOT with the QC of the genomes
+		path { r ->
 			r.xlsx >> "reports/multitable.xlsx"
 			r.assemblies_tsv >> "reports/multitable_genomes.tsv"
 			r.contigs_tsv >> "reports/multitable_contigs.tsv"

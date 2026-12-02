@@ -365,8 +365,8 @@ Column
 ### Resfinder
 ```{r fig.height=6, fig.width=4}
 summarise_resistances(db) |>
-	distinct(sample_id,resistance_name) |>
-	mutate(resistance_name = fct_reorder2_hclust(resistance_name,sample_id,rep(1,n()))) |>
+	distinct(meta.id,resistance_name) |>
+	mutate(resistance_name = fct_reorder2_hclust(resistance_name,meta.id,rep(1,n()))) |>
 	ggplot(aes(y=resistance_name)) +
 	geom_bar() +
 	geom_text(aes(x=max(after_stat(count)),label=resistance_name),stat="count",angle=90,hjust=0,size=3) +
