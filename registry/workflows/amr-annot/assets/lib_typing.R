@@ -77,7 +77,7 @@ db_load <- function(amr_dir) {
 amr_tables <- function(db) {
 	tbl <- list(
 		assemblies = summarise_assembly(db),
-		contigs = summarise_contigs(db),
+		contigs = summarise_contigs(db) |> select(!is_plasmid),    # is_plasmid kept by summarise_contigs() for the report
 		resistances = summarise_resistances(db),
 		plasmidfinder_hits = summarise_plasmidfinder_hits(db)
 	)
