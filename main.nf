@@ -236,17 +236,17 @@ workflow {
 	samplesheet = inputs.samplesheet
 	db = dbs.built
 
-	reads_long_filtered = lr_rec
-	reads_short_filtered = sr_rec
+	reads_long_filtered    = lr_rec
+	reads_short_filtered   = sr_rec
 	filtered_reads_multiqc = reads_multiqc_ch
 
-	genomes              = asm_rec
-	genomes_qc      = asm_qc_ch.assembly_qc
+	genomes       = asm_rec
+	genomes_qc    = asm_qc_ch.assembly_qc
 
-	amr_genomes  = amr_annot_ch.assemblies_amr
-	amr_reads       = amr_annot_ch.reads_amr
-	amr_multiqc     = amr_annot_ch.multiqc
-	multitable      = multitable_ch
+	amr_genomes   = amr_annot_ch.assemblies_amr
+	amr_reads     = amr_annot_ch.reads_amr
+	amr_multiqc   = amr_annot_ch.multiqc
+	multitable    = multitable_ch
 }
 
 
