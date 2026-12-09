@@ -104,6 +104,30 @@ process MULTITABLE_QC {
 	"""
 }
 
+// The info folder of a genome, published as genomes/<id>__<assembler_name>.info: the files of its info folder (asm_info: of
+// the assembler, or given), then the ones of the info folder of GENOME_QC (qc_info: the same files plus qc.rds and qc.json),
+// and the AMR results of AMR_ANNOT (amr: amr.rds, the table of read_assemblies_amr()); each one null when missing (e.g. a
+// failed step), a later file replacing an earlier one of the same name
+process GENOME_INFO {
+	label 'local'
+	input:
+	record(meta: Record?, asm_info: Path?, qc_info: Path?, amr: Path?)
+	output:
+	record(meta: meta, info: file('info'))
+	exec:    // native task: the files are copied by Nextflow, without a shell script
+	def info = task.workDir.resolve('info')
+	info.mkdirs()
+	def files = (asm_info ? asm_info.listFiles().toList() : []) + (qc_info ? qc_info.listFiles().toList() : [])
+	files.each({ f ->
+		def target = info.resolve(f.name)
+		if (target.exists())
+			target.delete()
+		f.copyTo("${target}")
+	})
+	if (amr)
+		amr.copyTo("${info}/amr.rds")
+}
+
 
 workflow {
 	main:
@@ -232,6 +256,13 @@ workflow {
 			})
 	)
 
+	// The info folder of each genome: the one of its assembler (or given), with the QC and AMR results (amr.rds)
+	def info_ch = GENOME_INFO(
+		asm_rec.map({ r -> record(meta: r.meta, asm_info: r.info) })
+			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)
+			.join(amr_annot_ch.assemblies_amr.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
+	)
+
 	publish:
 	samplesheet = inputs.samplesheet
 	db = dbs.built
@@ -241,7 +272,7 @@ workflow {
 	filtered_reads_multiqc = reads_multiqc_ch
 
 	genomes       = asm_rec
-	genomes_qc    = asm_qc_ch.assembly_qc
+	genomes_info  = info_ch
 
 	amr_genomes   = amr_annot_ch.assemblies_amr
 	amr_reads     = amr_annot_ch.reads_amr
@@ -280,9 +311,9 @@ output {
 			r.dir >> (params.verbose ? "genomes/${r.meta.id}__${r.meta.assembler_name}.output" : null)    // assembler folder (none for the given genomes)
 		}
 	}
-	genomes_qc: Channel<Record> {
+	genomes_info: Channel<Record> {
 		mode "copy"
-		path { r -> r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.json
+		path { r -> r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.rds, qc.json, amr.rds
 	}
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
