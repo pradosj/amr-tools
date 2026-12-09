@@ -18,7 +18,7 @@ record ToolParams {
 	args: String?
 }
 
-// Options of AMR_ANNOT_ASSEMBLY (the assembly part of params.amr)
+// Options of AMR_ANNOT_GENOME (the assembly part of params.amr)
 record AmrAssemblyParams {
 	orgfinder: ToolParams?
 	speciator: ToolParams?
@@ -79,7 +79,7 @@ process COMBINE_ASSEMBLY_ANNOT {
 }
 
 
-workflow AMR_ANNOT_ASSEMBLY {
+workflow AMR_ANNOT_GENOME {
 	take:
 	opts: AmrAssemblyParams
 	org_db: Value<Path?>              // orgfinder database folder (null when orgfinder is skipped)

@@ -1,6 +1,6 @@
 nextflow.enable.types = true
 
-include { AMR_ANNOT_ASSEMBLY } from './subworkflows/amr_annot_assembly'
+include { AMR_ANNOT_GENOME } from './subworkflows/amr_annot_genome'
 include { AMR_ANNOT_READS    } from './subworkflows/amr_annot_reads'
 include { RMD_RENDER         } from './modules/r/rmd/render'
 
@@ -104,13 +104,13 @@ workflow AMR_ANNOT {
 	opts: AmrParams
 	org_db: Value<Path?>              // orgfinder database folder (null when orgfinder is skipped)
 	amrfinderplus_db: Value<Path?>    // AMRFinderPlus database folder (null when AMRFinderPlus is skipped)
-	assemblies: Channel<Genome>       // meta: record(id, assembler_name)
+	genomes: Channel<Genome>          // meta: record(id, assembler_name)
 	short_reads: Channel<ShortReads>    // meta: record(id)
 	long_reads: Channel<LongReads>      // meta: record(id)
 
 	main:
 	def libs = [file("${moduleDir}/assets/lib_io.R"), file("${moduleDir}/assets/lib_typing.R")]    // sourced by the report template
-	def asm = AMR_ANNOT_ASSEMBLY(opts, org_db, amrfinderplus_db, assemblies)
+	def asm = AMR_ANNOT_GENOME(opts, org_db, amrfinderplus_db, genomes)
 	def rds = AMR_ANNOT_READS(opts, short_reads, long_reads)
 
 	// Aggregate the results of all the assemblies and reads samples (no table without results)
