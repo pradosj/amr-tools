@@ -260,7 +260,7 @@ workflow {
 	def info_ch = GENOME_INFO(
 		asm_rec.map({ r -> record(meta: r.meta, asm_info: r.info) })
 			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)
-			.join(amr_annot_ch.assemblies_amr.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
+			.join(amr_annot_ch.genomes_amr.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
 	)
 
 	publish:
@@ -274,7 +274,7 @@ workflow {
 	genomes       = asm_rec
 	genomes_info  = info_ch
 
-	amr_genomes   = amr_annot_ch.assemblies_amr
+	amr_genomes   = amr_annot_ch.genomes_amr
 	amr_reads     = amr_annot_ch.reads_amr
 	amr_multiqc   = amr_annot_ch.multiqc
 	multitable    = multitable_ch

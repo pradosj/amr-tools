@@ -108,6 +108,6 @@ workflow PLASMID_LINEAGE {
 
 	emit:
 	report: Channel<Record>          = report_ch          // records with fields meta (of the set), html
-	amr_assemblies: Channel<Record>  = amr.assemblies_amr    // records with fields meta (of the plasmid), fasta, fai, dir, rds
+	amr_assemblies: Channel<Record>  = amr.genomes_amr       // records with fields meta (of the plasmid), fasta, fai, dir, rds
 	amr_multiqc: Channel<Record>     = amr.multiqc           // records with fields rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
 }

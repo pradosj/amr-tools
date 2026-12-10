@@ -40,7 +40,7 @@ workflow {
 
 	publish:
 	samplesheet = reads.samplesheet
-	amr_genomes = amr_annot.assemblies_amr
+	amr_genomes = amr_annot.genomes_amr
 	amr_reads = amr_annot.reads_amr
 	amr_multiqc = amr_annot.multiqc
 	db = dbs.built

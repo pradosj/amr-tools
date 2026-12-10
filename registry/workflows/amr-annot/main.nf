@@ -130,7 +130,7 @@ workflow AMR_ANNOT {
 	) }))
 
 	emit:
-	assemblies_amr: Channel<Record> = asm.combined                                       // records with fields meta, fasta, fai, dir, rds
+	genomes_amr: Channel<Record>    = asm.combined                                       // records with fields meta, fasta, fai, dir, rds
 	reads_amr: Channel<Record>      = rds.combined                                       // records with fields meta, dir, rds
 	multiqc: Channel<Record>        = multiqc_ch.combine(html_ch).map({ t, h -> t + record(html: h) })    // records with fields rds, tables_rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
 }
