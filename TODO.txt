@@ -5,8 +5,6 @@
 
 - Add Kleborate module to run if the species is Klebsiella only 
 
-- Deplacer wf/amr-annot dans wf/genome/amr ? probleme si reads en input ?
-
 - Add Kraken analysis of unmapped reads 
 
 - Revoir le pipeline des plasmid pour utiliser pymlst et wg-blastn
@@ -17,8 +15,6 @@
 - Faire un pipeline de variant calling a partir des reads ONT sur un assemblage
 
 - Generer le VCF a partir du BAM pour chaque assemblage
-
-- Produire les informations de circularité des contigs dans les assemblers et les ajouter a info
 
 - Regarder si on peut ajouter les outils de bernice: Bakta, panaroo, et ska.rust
 
@@ -42,9 +38,7 @@
 ## Pipeline concepts
 
 Reads: Sequencing reads
-Genome: a set of DNA sequences
+Genome: a FASTA with associated info and annotations
 Annotation: A information linked to a Fasta (GFF format)
-Assembly: A Fasta + 
-Genome: A Fasta + FastaAnnotation
 
 
