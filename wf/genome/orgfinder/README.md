@@ -16,12 +16,12 @@ curl -s https://get.nextflow.io | bash
 # Usage
 
 ```bash
-nextflow run pradosj/amr-tools/wf/orgfinder --genomes.fasta=query_assembly.fasta
+nextflow run pradosj/amr-tools/wf/genome/orgfinder --genomes.fasta=query_assembly.fasta
 ```
 
 # Test the pipeline
 
 ```bash
-nextflow run pradosj/amr-tools/wf/orgfinder/main.nf -profile standard,test
+nextflow run pradosj/amr-tools/wf/genome/orgfinder/main.nf -profile standard,test
 ```
 
