@@ -30,13 +30,9 @@ workflow {
 
 	// the samples: from the samplesheet --input, else from the patterns of the files (published as samplesheet.csv)
 	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
-	// the FASTA of each genome, with its info folder (null when none)
-	def genomes = reads.genomes
-		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), path: r.path, info: r.info) })
-
-	// Each genome with the reads of its sample
-	def qc_input = genomes
-		.map({ r -> record(meta: record(id: r.meta.id), asm: r) })
+	// Each genome (the FASTA and the info folder of a sample, the genome id being the sample id) with the reads of its sample
+	def qc_input = reads.genomes
+		.map({ r -> record(meta: r.meta, asm: r) })
 		.join(reads.short_reads, by: 'meta', remainder: true)
 		.join(reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }), by: 'meta', remainder: true)
 		.filter({ r -> r.asm != null })
@@ -75,7 +71,7 @@ output {
 	}
 	genomes_qc: Channel<Record> {
 		mode "copy"
-		path { r -> r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.json
+		path { r -> r.info >> "genomes/${r.meta.id}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.json
 	}
 	genomes_multiqc: Channel<Record> {
 		path { r ->

@@ -58,6 +58,12 @@ record GenomeFiles {
 	info: Path?
 }
 
+// The id of a genome, from its meta (id: sample id, assembler_name): <sample id>__<assembler name>, the meta.id given to the
+// workflows of genome/*, which do not know the assembler name
+def genomeId(meta: Record) -> String {
+	return "${meta.id}__${meta.assembler_name}"
+}
+
 // The multitable of AMR_ANNOT (multitable.rds: tables assemblies, contigs, resistances, plasmidfinder_hits) with the QC of
 // the genomes of GENOME_QC (multiqc.rds: tables assemblies and contigs) joined to it: the assemblies get the QC columns
 // (assembly.*, short_reads.*, long_reads.*, without the statistics already given by AMR_ANNOT: number of contigs, total
@@ -241,9 +247,9 @@ workflow {
 	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.org_db}")
 	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.amrfinderplus}")
 
-	// Compute assemblies QC stats
+	// Compute assemblies QC stats (meta.id: the genome id)
 	def asm_qc_ch = GENOME_QC(
-		asm_qc_input,
+		asm_qc_input.map({ r -> r + record(meta: record(id: genomeId(r.meta))) }),
 		checkm2_db.map({ d -> record(checkm2: record(
 			skip: params.genome_qc?.checkm2?.skip,
 			args: params.genome_qc?.checkm2?.args,
@@ -268,8 +274,10 @@ workflow {
 
 	// The info folder of each genome: the one of its assembler (or given), with the QC and AMR results (amr.rds)
 	def info_ch = GENOME_INFO(
-		asm_rec.map({ r -> record(meta: r.meta, asm_info: r.info) })
-			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)
+		asm_rec.map({ r -> record(meta: record(id: genomeId(r.meta)), genome_meta: r.meta, asm_info: r.info) })
+			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)    // GENOME_QC: meta.id the genome id
+			.filter({ r -> r.genome_meta != null })
+			.map({ r -> record(meta: r.genome_meta, asm_info: r.asm_info, qc_info: r.qc_info) })
 			.join(amr_annot_ch.genomes_amr.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
 	)
 
