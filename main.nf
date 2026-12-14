@@ -5,7 +5,7 @@ include { READS_QC as FILTERED_READS_QC               } from './registry/workflo
 include { READS_ASSEMBLE; AssemblerParams } from './registry/workflows/reads/assemble/main.nf'
 include { GENOME_QC; GenomeQcParams; GenomeQcInput } from './registry/workflows/genome/qc/main.nf'
 include { AMR_ANNOT; AmrParams                        } from './registry/workflows/amr-annot/main.nf'
-include { DB_CHECKM2; DB_ORGFINDER; DB_AMRFINDER; DbParams; defaultDb } from './registry/subworkflows/db/main.nf'
+include { DB_CHECKM2; DB_ORGFINDER; DB_AMRFINDER} from './registry/subworkflows/db/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './registry/subworkflows/input/main.nf'
 include { IDENTITY as COPY_ASSEMBLY_FASTA             } from './registry/modules/io/identity'
 include { IDENTITY as COPY_SHORT_READS                } from './registry/modules/io/identity'
@@ -15,6 +15,15 @@ include { IDENTITY as COPY_LONG_READS                 } from './registry/modules
 // Main entry point when running the pipeline from command line
 // ------------------------------------------------------------------
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
+
+// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
+// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
+// defaults (results/db/<name>).
+record DbParams {
+	checkm2: String?          // CheckM2 database (default: results/db/checkm2)
+	org_db: String?           // orgfinder database (default: results/db/org_db)
+	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+}
 
 params {
 	verbose: Boolean = false
@@ -224,9 +233,9 @@ workflow {
 	def asm_qc_input = given_qc_input.mix(assemblies)
 
 	// Databases (only the ones of the tools used): the folders or archives of --db, built when missing
-	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: defaultDb('checkm2'))
-	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: defaultDb('org_db'))
-	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))
+	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: 'results/db/checkm2')
+	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: 'results/db/org_db')
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: 'results/db/amrfinderplus')
 
 	// Compute assemblies QC stats
 	def asm_qc_ch = GENOME_QC(

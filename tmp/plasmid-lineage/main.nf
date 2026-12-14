@@ -5,10 +5,17 @@ include { GENOME_ROTATE } from './workflows/rotate/main.nf'
 include { FIND_ROTATION_ORIGINS } from './workflows/rotation-origins/main.nf'
 include { IDENTITY as COPY_FASTA } from './modules/io/identity'
 include { AmrParams } from './workflows/plasmid-lineage/workflows/amr-annot/main.nf'
-include { DB_AMRFINDER; DbParams; defaultDb } from './subworkflows/db/main.nf'
+include { DB_AMRFINDER} from './subworkflows/db/main.nf'
 include { INPUT_SAMPLES; asIdPath } from './subworkflows/input/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
+
+// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
+// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
+// defaults (results/db/<name>).
+record DbParams {
+	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+}
 
 // FASTA files of the plasmids to compare (one plasmid per file, all forming the set --name), their rotation, PLASMID_LINEAGE
 // and AMR_ANNOT options
@@ -56,7 +63,7 @@ workflow {
 		lineage_input_ch = rotated_ch.map({ r -> record(meta: r.meta, fasta: r.path) })
 	}
 
-	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))    // no orgfinder in PLASMID_LINEAGE
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: 'results/db/amrfinderplus')    // no orgfinder in PLASMID_LINEAGE
 	def lineage = PLASMID_LINEAGE(params.lineage, params.amr, amrfinder_db.map({ d -> d?.dir }), params.name, lineage_input_ch)
 
 	publish:

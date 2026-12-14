@@ -2,9 +2,17 @@ nextflow.enable.types = true
 
 include { AMR_ANNOT; AmrParams; Genome } from './workflows/amr-annot/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
-include { DB_ORGFINDER; DB_AMRFINDER; DbParams; defaultDb } from './subworkflows/db/main.nf'
+include { DB_ORGFINDER; DB_AMRFINDER} from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
+
+// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
+// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
+// defaults (results/db/<name>).
+record DbParams {
+	org_db: String?           // orgfinder database (default: results/db/org_db)
+	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+}
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and AMR_ANNOT options
 params {
@@ -35,8 +43,8 @@ workflow {
 	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
 	def genomes: Channel<Genome> = reads.genomes
 		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), fasta: r.path) })
-	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: defaultDb('org_db'))
-	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))
+	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: 'results/db/org_db')
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: 'results/db/amrfinderplus')
 	def amr_annot = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), genomes, reads.short_reads, reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }))
 
 	publish:

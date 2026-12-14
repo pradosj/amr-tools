@@ -2,9 +2,16 @@ nextflow.enable.types = true
 
 include { GENOME_QC; GenomeQcParams } from './workflows/qc/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
-include { DB_CHECKM2; DbParams; defaultDb } from './subworkflows/db/main.nf'
+include { DB_CHECKM2} from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
+
+// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
+// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
+// defaults (results/db/<name>).
+record DbParams {
+	checkm2: String?          // CheckM2 database (default: results/db/checkm2)
+}
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and GENOME_QC options
 params {
@@ -42,7 +49,7 @@ workflow {
 			info: r.asm.info
 		) })
 
-	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: defaultDb('checkm2'))
+	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: 'results/db/checkm2')
 	def qc = GENOME_QC(
 		qc_input,
 		checkm2_db.map({ d -> record(checkm2: record(

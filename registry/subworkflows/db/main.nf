@@ -7,14 +7,6 @@ include { ORG_DB_BUILD         } from './subworkflows/org_db/main.nf'
 include { isTarArchive         } from './subworkflows/input/main.nf'
 
 
-// The databases of the pipelines (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
-// its content (path or URL). Fields are nullable: the callers fall back to defaultDb().
-record DbParams {
-	checkm2: String?          // CheckM2 database (default: results/db/checkm2)
-	org_db: String?           // orgfinder database (default: results/db/org_db)
-	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
-}
-
 // A database of a DB_* workflow: its name (checkm2, org_db, amrfinderplus), its folder, and whether it was built by this run
 // (to publish as db/<name> by the pipelines; an existing folder or an extracted archive is not published)
 record DbPath {
@@ -23,12 +15,6 @@ record DbPath {
 	built: Boolean
 }
 
-
-// The default location of a database: results/db/<name>, where the pipelines publish the databases they build (with the
-// default output folder results), so that the next runs find them
-def defaultDb(name: String) -> String {
-	return "results/db/${name}"
-}
 
 
 // CheckM2 database: the folder db when it exists (built otherwise, by `checkm2 database --download`), or the content of the
