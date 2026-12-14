@@ -121,6 +121,10 @@ process GENOME_INFO {
 	label 'local'
 	input:
 	record(meta: Record?, asm_info: Path?, qc_info: Path?, amr: Path?)
+	stage:    // distinct names: the info folders of the assembler and of GENOME_QC are both named info
+	stageAs(asm_info, 'asm_info')
+	stageAs(qc_info, 'qc_info')
+	stageAs(amr, 'amr.rds')
 	output:
 	record(meta: meta, info: file('info'))
 	exec:    // native task: the files are copied by Nextflow, without a shell script
