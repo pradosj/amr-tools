@@ -33,9 +33,16 @@ record IdPath {
 	path: Path
 }
 
+// The meta of a genome: its id (unique to each genome, naming it in the results) and the id of its sample (the sample of its
+// reads; part of the definition of a genome, to link its results to the ones of the reads of its sample)
+record GenomeMeta {
+	id: String
+	sample_id: String
+}
+
 // A genome given as input: the FASTA file of its assembly, and its info folder (assembler.json, topology.json; null when not given)
 record InputGenome {
-	meta: IdMeta
+	meta: GenomeMeta
 	path: Path
 	info: Path?
 }
@@ -237,12 +244,12 @@ workflow INPUT_SAMPLES {
 		.map({ s -> record(meta: record(id: s.id), path: s.reads_long) })
 	def genome_ch: Channel<InputGenome> = prepared_ch
 		.filter({ s -> s.genome_fasta })
-		.map({ s -> record(meta: record(id: s.id), path: s.genome_fasta, info: s.genome_info) })
+		.map({ s -> record(meta: record(id: s.id, sample_id: s.id), path: s.genome_fasta, info: s.genome_info) })    // the genome id: the sample id
 
 	emit:
 	samples: Channel<Sample> = prepared_ch    // the samples, their files prepared
 	samplesheet: Value<Path> = sheet          // the samplesheet of the samples (their input files)
 	short_reads: Channel<ShortReads> = short_ch    // Illumina reads of the samples (read2 null for single-end reads)
 	long_reads: Channel<MetaPath> = long_ch        // ONT reads (FASTQ) of the samples
-	genomes: Channel<InputGenome> = genome_ch      // genomes of the samples: FASTA (path) and info folder (info, null when not given)
+	genomes: Channel<InputGenome> = genome_ch      // genomes of the samples (meta: id, sample_id, both the sample id): FASTA (path) and info folder (info, null when not given)
 }

@@ -32,9 +32,9 @@ record AmrParams {
 	prokka: ToolParams?
 }
 
-// Genome to annotate. meta.id: the genome id (the only field read).
+// Genome to annotate. meta.id: the genome id; meta.sample_id: the id of its sample (null when unknown).
 record Genome {
-	meta: Record
+	meta: Record    // meta.id: the genome id; meta.sample_id: the id of its sample (links its results to the ones of the reads)
 	fasta: Path
 	gff: Path?
 	info: Path?
@@ -104,7 +104,7 @@ workflow AMR_ANNOT {
 	opts: AmrParams
 	org_db: Value<Path?>              // orgfinder database folder (null when orgfinder is skipped)
 	amrfinderplus_db: Value<Path?>    // AMRFinderPlus database folder (null when AMRFinderPlus is skipped)
-	genomes: Channel<Genome>          // meta.id: the genome id (unique to each genome)
+	genomes: Channel<Genome>          // meta: id (the genome id, unique to each genome), sample_id (the id of its sample)
 	short_reads: Channel<ShortReads>    // meta: record(id)
 	long_reads: Channel<LongReads>      // meta: record(id)
 

@@ -30,9 +30,9 @@ workflow {
 
 	// the samples: from the samplesheet --input, else from the patterns of the files (published as samplesheet.csv)
 	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
-	// Each genome (the FASTA and the info folder of a sample, the genome id being the sample id) with the reads of its sample
+	// Each genome (the FASTA and the info folder of a sample; meta: id, sample_id) with the reads of its sample
 	def qc_input = reads.genomes
-		.map({ r -> record(meta: r.meta, asm: r) })
+		.map({ r -> record(meta: record(id: r.meta.sample_id), asm: r) })    // the meta of the reads of its sample
 		.join(reads.short_reads, by: 'meta', remainder: true)
 		.join(reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }), by: 'meta', remainder: true)
 		.filter({ r -> r.asm != null })

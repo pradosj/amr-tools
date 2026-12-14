@@ -23,7 +23,8 @@ record GenomeQcParams {
 	checkm2: Checkm2Params?
 }
 
-// A genome and the reads of its sample (meta holding id: the genome id, naming the genome in the QC tables)
+// A genome and the reads of its sample (the genome meta: id, the genome id naming it in the QC tables, and sample_id, the
+// id of its sample, also written in the QC tables)
 record GenomeQcInput {
 	meta: Record?
 	path: Path                  // FASTA of the assembly
@@ -61,7 +62,7 @@ process MERGE_QC_STATS {
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
 	source("assets/lib_assembly_stats.R")
-	qc <- merge_genome_qc_stats("./stats", '${meta.id}')    # a one row tibble
+	qc <- merge_genome_qc_stats("./stats", '${meta.id}', ${meta.sample_id != null ? "'${meta.sample_id}'" : 'NA'})    # a one row tibble
 	dir.create("info")
 	file.copy(list.files("stats/assembly.info", full.names = TRUE), "info", recursive = TRUE)    # nothing without info folder
 	saveRDS(qc, "info/qc.rds")

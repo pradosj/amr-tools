@@ -58,10 +58,10 @@ record GenomeFiles {
 	info: Path?
 }
 
-// The id of a genome, from its meta (id: sample id, assembler_name): <sample id>__<assembler name>, the meta.id given to the
-// workflows of genome/*, which do not know the assembler name
-def genomeId(meta: Record) -> String {
-	return "${meta.id}__${meta.assembler_name}"
+// The meta of a genome given to the workflows of genome/* and to AMR_ANNOT, from the meta of this pipeline (id: sample id,
+// assembler_name), as they do not know the assembler name: id, the genome id <sample id>__<assembler name>, and sample_id
+def genomeMeta(meta: Record) -> Record {
+	return record(id: (meta.id as String) + '__' + (meta.assembler_name as String), sample_id: meta.id as String)    // String concatenation: a GString would not be equal to a String in the joins
 }
 
 // The multitable of AMR_ANNOT (multitable.rds: tables assemblies, contigs, resistances, plasmidfinder_hits) with the QC of
@@ -97,7 +97,7 @@ process MULTITABLE_QC {
 		qc <- readRDS("qc.rds")
 		tbl[["assemblies"]] <- tbl[["assemblies"]] |>
 			left_join(
-				qc[["assemblies"]] |> select(!any_of(c("assembly.num_contig", "assembly.total_len", "assembly.N50", "assembly.GC_pct"))),
+				qc[["assemblies"]] |> select(!any_of(c("sample_id", "assembly.num_contig", "assembly.total_len", "assembly.N50", "assembly.GC_pct"))),    # sample_id already in the AMR tables
 				by = "genome_id", relationship = "one-to-one"
 			)
 		tbl[["contigs"]] <- tbl[["contigs"]] |>
@@ -249,7 +249,7 @@ workflow {
 
 	// Compute assemblies QC stats (meta.id: the genome id)
 	def asm_qc_ch = GENOME_QC(
-		asm_qc_input.map({ r -> r + record(meta: record(id: genomeId(r.meta))) }),
+		asm_qc_input.map({ r -> r + record(meta: genomeMeta(r.meta)) }),
 		checkm2_db.map({ d -> record(checkm2: record(
 			skip: params.genome_qc?.checkm2?.skip,
 			args: params.genome_qc?.checkm2?.args,
@@ -257,8 +257,8 @@ workflow {
 		)) })
 	)
 
-	// Finally run AMR annotations
-	def amr_annot_ch = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), asm_rec.map({ r -> record(meta: r.meta, fasta: r.path) }), sr_rec, lr_rec)
+	// Finally run AMR annotations (the genomes with their genome meta: id, sample_id; the reads with meta.id the sample id)
+	def amr_annot_ch = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), asm_rec.map({ r -> record(meta: genomeMeta(r.meta), fasta: r.path) }), sr_rec, lr_rec)
 
 	// The multitable of AMR_ANNOT with the QC of the genomes of GENOME_QC
 	// (published without the QC columns when GENOME_QC gives no table)
@@ -274,11 +274,11 @@ workflow {
 
 	// The info folder of each genome: the one of its assembler (or given), with the QC and AMR results (amr.rds)
 	def info_ch = GENOME_INFO(
-		asm_rec.map({ r -> record(meta: record(id: genomeId(r.meta)), genome_meta: r.meta, asm_info: r.info) })
-			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)    // GENOME_QC: meta.id the genome id
-			.filter({ r -> r.genome_meta != null })
-			.map({ r -> record(meta: r.genome_meta, asm_info: r.asm_info, qc_info: r.qc_info) })
+		asm_rec.map({ r -> record(meta: genomeMeta(r.meta), genome_meta: r.meta, asm_info: r.info) })
+			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)    // GENOME_QC, AMR_ANNOT: the genome meta
 			.join(amr_annot_ch.genomes_amr.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
+			.filter({ r -> r.genome_meta != null })
+			.map({ r -> record(meta: r.genome_meta, asm_info: r.asm_info, qc_info: r.qc_info, amr: r.amr) })
 	)
 
 	publish:
@@ -337,9 +337,9 @@ output {
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
 		path { r ->
-			r.fasta >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.fasta"
-			r.fai >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.fasta.fai"
-			r.dir >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.amr"    // results of the AMR tools on the assembly
+			r.fasta >> "amr/genomes/${r.meta.id}.fasta"
+			r.fai >> "amr/genomes/${r.meta.id}.fasta.fai"
+			r.dir >> "amr/genomes/${r.meta.id}.amr"    // results of the AMR tools on the assembly
 		}
 	}
 	amr_reads: Channel<Record> {

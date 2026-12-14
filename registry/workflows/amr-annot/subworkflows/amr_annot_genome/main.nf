@@ -31,9 +31,9 @@ record AmrAssemblyParams {
 	prokka: ToolParams?
 }
 
-// Genome to annotate. meta.id: the genome id (the only field read).
+// Genome to annotate. meta.id: the genome id; meta.sample_id: the id of its sample (null when unknown).
 record Genome {
-	meta: Record
+	meta: Record    // meta.id: the genome id; meta.sample_id: the id of its sample (links its results to the ones of the reads)
 	fasta: Path
 	gff: Path?
 	info: Path?
@@ -69,7 +69,7 @@ process COMBINE_ASSEMBLY_ANNOT {
 	source("assets/lib_typing.R")
 	fs::dir_create("amr")
 	${org_name != null ? "writeLines('${org_name}','amr/org_name.txt')" : ''}
-	read_assemblies_amr("amr","assembly.fasta",'${meta.id}') |> saveRDS("amr.rds")
+	read_assemblies_amr("amr","assembly.fasta",'${meta.id}',${meta.sample_id != null ? "'${meta.sample_id}'" : 'NA'}) |> saveRDS("amr.rds")
 	"""
 	stub:
 	"""
