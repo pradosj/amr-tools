@@ -11,7 +11,7 @@ process AMR_MULTIQC {
 	cpus 2
 	time 30.m
 	input:
-	record(genomes: List<Path>, reads: List<Path>)    // amr.rds files of GENOME_AMR (read_assemblies_amr()) and READS_AMR (read_reads_amr())
+	record(genomes: List<Path>, reads: List<Path>)    // amr.rds files of GENOME_AMR (read_genome_amr()) and READS_AMR (read_reads_amr())
 	stage:
 	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(genomes, 'genomes/amr*.rds')
@@ -30,6 +30,8 @@ process AMR_MULTIQC {
 	"""
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
+	source("assets/lib_genome_amr.R")
+	source("assets/lib_reads_amr.R")
 	source("assets/lib_typing.R")
 	db <- db_aggregate(Sys.glob("genomes/amr*.rds"),Sys.glob("reads/amr*.rds"))
 	saveRDS(db,"amr_multiqc.rds")
@@ -56,7 +58,7 @@ workflow AMR_REPORT {
 	reads_rds: Channel<Path>      // the amr.rds of each reads sample
 
 	main:
-	def libs = [file("${moduleDir}/assets/lib_io.R"), file("${moduleDir}/assets/lib_typing.R")]    // sourced by the report template
+	def libs = [file("${moduleDir}/assets/lib_io.R"), file("${moduleDir}/assets/lib_genome_amr.R"), file("${moduleDir}/assets/lib_reads_amr.R"), file("${moduleDir}/assets/lib_typing.R")]    // sourced by the report template
 	def multiqc_ch = AMR_MULTIQC(
 		genomes_rds.map({ f -> record(genome: true, rds: f) })
 			.mix(reads_rds.map({ f -> record(genome: false, rds: f) }))

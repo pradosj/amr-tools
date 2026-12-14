@@ -54,7 +54,7 @@ process AMR_COMBINE_READS {
 	"""
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
-	source("assets/lib_typing.R")
+	source("assets/lib_reads_amr.R")
 	read_reads_amr("reads_amr",'${meta.id}') |> saveRDS("amr.rds")
 	"""
 	stub:

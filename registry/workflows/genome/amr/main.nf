@@ -41,7 +41,7 @@ record Genome {
 
 
 // Gather the AMR results of an assembly into a folder (published as amr/genomes/<genome id>.amr), read into an RDS file
-process COMBINE_ASSEMBLY_ANNOT {
+process COMBINE_GENOME_AMR {
 	container 'registry.gitlab.unige.ch/amr-genomics/rscript:v3'
 	label 'rscript'
 	memory 8.GB
@@ -66,10 +66,10 @@ process COMBINE_ASSEMBLY_ANNOT {
 	"""
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
-	source("assets/lib_typing.R")
+	source("assets/lib_genome_amr.R")
 	fs::dir_create("amr")
 	${org_name != null ? "writeLines('${org_name}','amr/org_name.txt')" : ''}
-	read_assemblies_amr("amr","assembly.fasta",'${meta.id}',${meta.sample_id != null ? "'${meta.sample_id}'" : 'NA'}) |> saveRDS("amr.rds")
+	read_genome_amr("amr","assembly.fasta",'${meta.id}',${meta.sample_id != null ? "'${meta.sample_id}'" : 'NA'}) |> saveRDS("amr.rds")
 	"""
 	stub:
 	"""
@@ -157,7 +157,7 @@ workflow GENOME_AMR {
 
 	// Gather the results of each assembly into a folder and an RDS file
 	def fai_ch = SAMTOOLS_FAIDX(assemblies.map({ r -> record(meta: r.meta, path: r.fasta, args: null) }))
-	def combine_ch = COMBINE_ASSEMBLY_ANNOT(
+	def combine_ch = COMBINE_GENOME_AMR(
 		assemblies
 			.join(orgfinder_ch.map({ r -> record(meta: r.meta, org_name: r.org_name, orgfinder: r.dir) }), by: 'meta', remainder: true)
 			.join(amrfinderplus_ch.map({ r -> record(meta: r.meta, amrfinderplus: r.dir) }), by: 'meta', remainder: true)
@@ -174,7 +174,7 @@ workflow GENOME_AMR {
 		.join(combine_ch, by: 'meta')
 
 	emit:
-	combined: Channel<Record>      = combined_ch        // records with fields meta, fasta, fai, dir (results folder), rds (read_assemblies_amr() table)
+	combined: Channel<Record>      = combined_ch        // records with fields meta, fasta, fai, dir (results folder), rds (read_genome_amr() table)
 	orgfinder: Channel<Record>     = orgfinder_ch       // records with fields meta, dir, org_name, org_acc, ani
 	amrfinderplus: Channel<Record> = amrfinderplus_ch   // records with fields meta, dir
 	resfinder: Channel<Record>     = resfinder_ch       // records with fields meta, dir

@@ -49,7 +49,7 @@ samtools_stats_summary <- function(stats_file) {
 #'  (the topology of the contigs given by the assembler, see read_info_topology()).
 #' @param genome_id Id of the genome (<sample id>__<assembler name>).
 #' @param sample_id Id of the sample of the genome (NA when unknown).
-#' @return A tibble of one row (like read_assemblies_amr() of the AMR results): genome_id, sample_id, and the list columns (a tibble
+#' @return A tibble of one row (like read_genome_amr() of the AMR results): genome_id, sample_id, and the list columns (a tibble
 #'  each) assembly (one row: num_contig, total_len,
 #'  min_len, median_len, max_len, N50, GC_pct,
 #'  long_meandepth, short_meandepth (mean depth of the contigs weighted by their length, NA without reads),

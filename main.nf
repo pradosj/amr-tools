@@ -124,7 +124,7 @@ process MULTITABLE_QC {
 
 // The info folder of a genome, published as genomes/<id>__<assembler_name>.info: the files of its info folder (asm_info: of
 // the assembler, or given), then the ones of the info folder of GENOME_QC (qc_info: the same files plus qc.rds and qc.json),
-// and the AMR results of GENOME_AMR (amr: amr.rds, the table of read_assemblies_amr()); each one null when missing (e.g. a
+// and the AMR results of GENOME_AMR (amr: amr.rds, the table of read_genome_amr()); each one null when missing (e.g. a
 // failed step), a later file replacing an earlier one of the same name
 process GENOME_INFO {
 	label 'local'

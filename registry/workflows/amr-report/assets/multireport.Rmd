@@ -22,6 +22,8 @@ library(patchwork)
 library(reactable)
 library(htmltools)
 source("lib_io.R")
+source("lib_genome_amr.R")
+source("lib_reads_amr.R")
 source("lib_typing.R")
 
 fct_reorder2_hclust <- function(.f, .y, .value) {

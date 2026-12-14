@@ -3,51 +3,19 @@ library(tidyverse)
 library(GenomicRanges)
 library(Biostrings)
 
-#' AMR results of assemblies
-#'
-#' @param amr_path Results folders of the genomes (amr/genomes/<genome_id>.amr).
-#' @param assembly_path FASTA files of the assemblies.
-#' @param genome_id Ids of the genomes (column genome_id).
-#' @param sample_id Ids of the samples of the genomes (column sample_id, NA when unknown): links them to the reads results.
-#' @return A tibble with one row per assembly, the results of each tool in a list column.
-read_assemblies_amr <- function(amr_path, assembly_path, genome_id, sample_id) {
-	tibble(amr_path = fs::path(amr_path), assembly_path = fs::path(assembly_path), genome_id, sample_id = as.character(sample_id)) |>
-		mutate(org_name = map_chr(fs::path(amr_path,"org_name.txt"),read_org_name)) |>
-		mutate(orgfinder_tax = map(fs::path(amr_path,"orgfinder","tax.tsv"),read_orgfinder_tax)) |>
-		mutate(orgfinder_ani = map(fs::path(amr_path,"orgfinder","ani.tsv"),read_orgfinder_tsv)) |>
-		mutate(contigs = map(assembly_path,contig_meta)) |>
-		mutate(mlst = map(fs::path(amr_path,"mlst","data.json"),read_cgemlst_json)) |>
-		mutate(plasmidfinder = map(fs::path(amr_path,"plasmidfinder","data.json"),read_plasmidfinder_json)) |>
-		mutate(resfinder = map(fs::path(amr_path,"resfinder","data.json"),read_resfinder_json)) |>
-		mutate(amrfinderplus = map(fs::path(amr_path,"amrfinderplus","report.tsv"),read_amrfinderplus_tsv)) |>
-		mutate(mobtyper = map(fs::path(amr_path,"mobtyper.tsv"),read_mobtyper_tsv)) |>
-		select(!c(amr_path,assembly_path)) |>
-		relocate(genome_id,sample_id)
-}
-
-#' AMR results of reads samples
-#'
-#' @param reads_amr_path Results folders of the samples (amr/reads/<sample id>.reads_amr).
-#' @param sample_id Sample ids (column sample_id).
-#' @return A tibble with one row per sample, the results of each tool in a list column.
-read_reads_amr <- function(reads_amr_path, sample_id) {
-	tibble(reads_amr_path = fs::path(reads_amr_path), sample_id) |>
-		mutate(resfinder_long_reads = map(fs::path(reads_amr_path,"resfinder_long","data.json"),read_resfinder_json)) |>
-		mutate(resfinder_short_reads = map(fs::path(reads_amr_path,"resfinder_short","data.json"),read_resfinder_json)) |>
-		mutate(plasmidfinder_long_reads = map(fs::path(reads_amr_path,"plasmidfinder_long","data.json"),read_plasmidfinder_json)) |>
-		mutate(plasmidfinder_short_reads = map(fs::path(reads_amr_path,"plasmidfinder_short","data.json"),read_plasmidfinder_json)) |>
-		select(!reads_amr_path)
-}
+# The AMR results of all the genomes and reads samples (the amr.rds of GENOME_AMR and READS_AMR) aggregated, and their summary
+# tables (the multitable) and report. Sourced after lib_io.R, lib_genome_amr.R (read_genome_amr()) and lib_reads_amr.R
+# (read_reads_amr()).
 
 #' AMR results of all the assemblies and reads samples
 #'
-#' @param assemblies_rds RDS files saved from read_assemblies_amr().
+#' @param assemblies_rds RDS files saved from read_genome_amr().
 #' @param reads_rds RDS files saved from read_reads_amr().
 #' @return A list with the tibbles `samples` and `assemblies`.
 db_aggregate <- function(assemblies_rds, reads_rds) {
 	list(
 		samples = bind_rows(read_reads_amr(character(0),character(0)),map(reads_rds,readRDS)),
-		assemblies = bind_rows(read_assemblies_amr(character(0),character(0),character(0),character(0)),map(assemblies_rds,readRDS))
+		assemblies = bind_rows(read_genome_amr(character(0),character(0),character(0),character(0)),map(assemblies_rds,readRDS))
 	)
 }
 
@@ -61,7 +29,7 @@ db_load <- function(amr_dir) {
 	reads_amr_path <- fs::dir_ls(fs::path(amr_dir,"amr/reads"),glob="*.reads_amr",type="directory",fail=FALSE)
 	list(
 		samples = read_reads_amr(reads_amr_path,fs::path_file(reads_amr_path) |> fs::path_ext_remove()),
-		assemblies = read_assemblies_amr(
+		assemblies = read_genome_amr(
 			fs::path_ext_set(assembly_path,".amr"),
 			assembly_path,
 			genome_id,
@@ -186,9 +154,3 @@ summarise_contigs <- function(db) {
 		left_join(mob,by=c("genome_id","contig_id"),relationship = "one-to-one")  |>
 		mutate(is_plasmid = (contig_length<=500000) & lengths(plasmid_types)>0)
 }
-
-
-
-
-
-

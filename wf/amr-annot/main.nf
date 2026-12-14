@@ -68,7 +68,7 @@ output {
 			r.fasta >> "amr/genomes/${r.meta.id}.fasta"
 			r.fai >> "amr/genomes/${r.meta.id}.fasta.fai"
 			r.dir >> "amr/genomes/${r.meta.id}.amr"    // results of the AMR tools on the assembly
-			r.rds >> "genomes/${r.meta.id}.info/amr.rds"    // the AMR results of the genome (read_assemblies_amr())
+			r.rds >> "genomes/${r.meta.id}.info/amr.rds"    // the AMR results of the genome (read_genome_amr())
 		}
 	}
 	amr_reads: Channel<Record> {
