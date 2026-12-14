@@ -118,7 +118,7 @@ The output folder `results` has the following organization:
 
  - `results/reports`: Folder containing final reports (`multitable.xlsx`, `multitable_genomes.tsv`, `multitable_contigs.tsv`, ...), with the annotations and the QC metrics of the genomes (CheckM2, reads alignments and depths, topology of the contigs)
 
- - `results/db`: databases built by the run (`checkm2/`, `org_db/`, `amrfinderplus/`), when a `--db.<name>` folder is missing
+ - `results/db`: the databases used by the run (`checkm2/`, `org_db/`, `amrfinderplus/`), extracted from their archives or built (not the existing folders given), to reuse in the next runs with `--db.prefix=results/db/ --db.<name>=<name>`
  
  - `results/genomes`: FASTA of the genomes (assembled or given) (`<sample>__<assembler>.fasta`), their info folder (`<sample>__<assembler>.info/`: `assembler.json`, `{ "strategy": "<strategy>", "args": { "<tool>": "<args>", ... } }`, and `topology.json`, the topology of the contigs given by the assembler, `[ { "contig_id": "<contig>", "topology": "circular" | "linear" } ]`, a contig missing when its topology is unknown, empty for spades; for the given genomes, the files of the info folder given by --genomes.info or the genome_info column; and `qc.json` (and `qc.rds`, the same list for R), the QC results: statistics of the genome, its contigs (length, GC, depth, topology), the reads alignments and CheckM2; and `amr.rds`, the AMR results of the genome), the assembler folder with `--verbose` (`.output`)
 

@@ -7,12 +7,14 @@ include { ORG_DB_BUILD         } from './subworkflows/org_db/main.nf'
 include { isTarArchive         } from './subworkflows/input/main.nf'
 
 
-// A database of a DB_* workflow: its name (checkm2, org_db, amrfinderplus), its folder, and whether it was built by this run
-// (to publish as db/<name> by the pipelines; an existing folder or an extracted archive is not published)
+// A database of a DB_* workflow: its name (checkm2, org_db, amrfinderplus), its folder, and how it was obtained by this run:
+// built, or extracted from a tar archive (both false: an existing folder, used as is; the pipelines publish the databases
+// built, and main.nf also the extracted ones, as db/<name>)
 record DbPath {
 	name: String
 	dir: Path
 	built: Boolean
+	extracted: Boolean
 }
 
 
@@ -27,11 +29,11 @@ workflow DB_CHECKM2 {
 	def db_ch: Value<DbPath?> = channel.value(null)
 	if (db && isTarArchive(db)) {
 		db_ch = UNTAR(channel.value(record(archive: file(db), dir_name: 'checkm2')))
-			.map({ d -> record(name: 'checkm2', dir: d, built: false) })
+			.map({ d -> record(name: 'checkm2', dir: d, built: false, extracted: true) })
 	} else if (db && file(db).exists()) {
-		db_ch = channel.value(record(name: 'checkm2', dir: file(db), built: false))
+		db_ch = channel.value(record(name: 'checkm2', dir: file(db), built: false, extracted: false))
 	} else if (db) {
-		db_ch = CHECKM2_DB('checkm2').map({ d -> record(name: 'checkm2', dir: d, built: true) })
+		db_ch = CHECKM2_DB('checkm2').map({ d -> record(name: 'checkm2', dir: d, built: true, extracted: false) })
 	}
 
 	emit:
@@ -48,11 +50,11 @@ workflow DB_ORGFINDER {
 	def db_ch: Value<DbPath?> = channel.value(null)
 	if (db && isTarArchive(db)) {
 		db_ch = UNTAR(channel.value(record(archive: file(db), dir_name: 'org_db')))
-			.map({ d -> record(name: 'org_db', dir: d, built: false) })
+			.map({ d -> record(name: 'org_db', dir: d, built: false, extracted: true) })
 	} else if (db && file(db).exists()) {
-		db_ch = channel.value(record(name: 'org_db', dir: file(db), built: false))
+		db_ch = channel.value(record(name: 'org_db', dir: file(db), built: false, extracted: false))
 	} else if (db) {
-		db_ch = ORG_DB_BUILD().map({ d -> record(name: 'org_db', dir: d.dir, built: true) })
+		db_ch = ORG_DB_BUILD().map({ d -> record(name: 'org_db', dir: d.dir, built: true, extracted: false) })
 	}
 
 	emit:
@@ -69,11 +71,11 @@ workflow DB_AMRFINDER {
 	def db_ch: Value<DbPath?> = channel.value(null)
 	if (db && isTarArchive(db)) {
 		db_ch = UNTAR(channel.value(record(archive: file(db), dir_name: 'amrfinderplus')))
-			.map({ d -> record(name: 'amrfinderplus', dir: d, built: false) })
+			.map({ d -> record(name: 'amrfinderplus', dir: d, built: false, extracted: true) })
 	} else if (db && file(db).exists()) {
-		db_ch = channel.value(record(name: 'amrfinderplus', dir: file(db), built: false))
+		db_ch = channel.value(record(name: 'amrfinderplus', dir: file(db), built: false, extracted: false))
 	} else if (db) {
-		db_ch = AMRFINDERPLUS_UPDATE('amrfinderplus').map({ d -> record(name: 'amrfinderplus', dir: d, built: true) })
+		db_ch = AMRFINDERPLUS_UPDATE('amrfinderplus').map({ d -> record(name: 'amrfinderplus', dir: d, built: true, extracted: false) })
 	}
 
 	emit:

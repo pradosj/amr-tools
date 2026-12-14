@@ -275,7 +275,7 @@ workflow {
 
 	publish:
 	samplesheet = inputs.samplesheet
-	db = channel.empty().mix(checkm2_db).mix(org_db).mix(amrfinder_db).filter({ d -> d?.built })    // the databases built by this run
+	db = channel.empty().mix(checkm2_db).mix(org_db).mix(amrfinder_db).filter({ d -> d?.built || d?.extracted })    // the databases built or extracted by this run (not the existing folders given)
 
 	reads_long_filtered    = lr_rec
 	reads_short_filtered   = sr_rec
@@ -297,7 +297,8 @@ output {
 	}
 
 	db: Channel<Record> {
-		path { r -> r.dir >> "db/${r.name}" }    // databases built by this run: use --db=<output dir>/db in the next runs
+		mode "copy"
+		path { r -> r.dir >> "db/${r.name}" }    // db/<name>: the databases used by this run, to reuse in the next runs with --db.prefix=<output dir>/db/ --db.<name>=<name>
 	}
 
 	reads_long_filtered: Channel<Record> {
