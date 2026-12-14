@@ -81,7 +81,7 @@ workflow PLASMID_LINEAGE {
 		amr_opts + record(orgfinder: record(skip: true, args: null), cgemlst: record(skip: true, args: null)),
 		null,
 		amrfinderplus_db,
-		plasmids.map({ r -> record(meta: r.meta + record(assembler_name: 'none'), fasta: r.fasta, gff: null, info: null) }),
+		plasmids.map({ r -> record(meta: r.meta, fasta: r.fasta, gff: null, info: null) }),
 		channel.empty(),
 		channel.empty()
 	)

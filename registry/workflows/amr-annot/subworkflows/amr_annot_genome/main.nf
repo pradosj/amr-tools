@@ -31,7 +31,7 @@ record AmrAssemblyParams {
 	prokka: ToolParams?
 }
 
-// Assembly to annotate. meta holds both id (sample id) and assembler_name.
+// Genome to annotate. meta.id: the genome id (the only field read).
 record Genome {
 	meta: Record
 	fasta: Path
@@ -40,7 +40,7 @@ record Genome {
 }
 
 
-// Gather the AMR results of an assembly into a folder (published as amr/assemblies/<id>__<assembler_name>.amr), read into an RDS file
+// Gather the AMR results of an assembly into a folder (published as amr/genomes/<genome id>.amr), read into an RDS file
 process COMBINE_ASSEMBLY_ANNOT {
 	container 'registry.gitlab.unige.ch/amr-genomics/rscript:v3'
 	label 'rscript'
@@ -69,7 +69,7 @@ process COMBINE_ASSEMBLY_ANNOT {
 	source("assets/lib_typing.R")
 	fs::dir_create("amr")
 	${org_name != null ? "writeLines('${org_name}','amr/org_name.txt')" : ''}
-	read_assemblies_amr("amr","assembly.fasta",'${meta.id}','${meta.assembler_name}') |> saveRDS("amr.rds")
+	read_assemblies_amr("amr","assembly.fasta",'${meta.id}') |> saveRDS("amr.rds")
 	"""
 	stub:
 	"""

@@ -42,7 +42,7 @@ workflow {
 	// the samples: from the samplesheet --input, else from the patterns of the files (published as samplesheet.csv)
 	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
 	def genomes: Channel<Genome> = reads.genomes
-		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), fasta: r.path) })
+		.map({ r -> record(meta: r.meta, fasta: r.path) })    // the genome id: the sample id of the file
 	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.org_db}")
 	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.amrfinderplus}")
 	def amr_annot = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), genomes, reads.short_reads, reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }))
@@ -65,9 +65,9 @@ output {
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
 		path { r ->
-			r.fasta >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.fasta"
-			r.fai >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.fasta.fai"
-			r.dir >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.amr"    // results of the AMR tools on the assembly
+			r.fasta >> "amr/genomes/${r.meta.id}.fasta"
+			r.fai >> "amr/genomes/${r.meta.id}.fasta.fai"
+			r.dir >> "amr/genomes/${r.meta.id}.amr"    // results of the AMR tools on the assembly
 		}
 	}
 	amr_reads: Channel<Record> {

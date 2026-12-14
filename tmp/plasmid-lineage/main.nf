@@ -87,9 +87,9 @@ output {
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
 		path { r ->
-			r.fasta >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.fasta"
-			r.fai >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.fasta.fai"
-			r.dir >> "amr/genomes/${r.meta.id}__${r.meta.assembler_name}.amr"    // results of the AMR tools on the assembly
+			r.fasta >> "amr/genomes/${r.meta.id}.fasta"
+			r.fai >> "amr/genomes/${r.meta.id}.fasta.fai"
+			r.dir >> "amr/genomes/${r.meta.id}.amr"    // results of the AMR tools on the assembly
 		}
 	}
 	amr_multiqc: Channel<Record> {

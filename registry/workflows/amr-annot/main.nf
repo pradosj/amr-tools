@@ -32,7 +32,7 @@ record AmrParams {
 	prokka: ToolParams?
 }
 
-// Assembly to annotate. meta holds both id (sample id) and assembler_name.
+// Genome to annotate. meta.id: the genome id (the only field read).
 record Genome {
 	meta: Record
 	fasta: Path
@@ -104,7 +104,7 @@ workflow AMR_ANNOT {
 	opts: AmrParams
 	org_db: Value<Path?>              // orgfinder database folder (null when orgfinder is skipped)
 	amrfinderplus_db: Value<Path?>    // AMRFinderPlus database folder (null when AMRFinderPlus is skipped)
-	genomes: Channel<Genome>          // meta: record(id, assembler_name)
+	genomes: Channel<Genome>          // meta.id: the genome id (unique to each genome)
 	short_reads: Channel<ShortReads>    // meta: record(id)
 	long_reads: Channel<LongReads>      // meta: record(id)
 
