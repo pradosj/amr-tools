@@ -13,7 +13,7 @@ process AMR_MERGE {
 	cpus 2
 	time 30.m
 	input:
-	record(meta: Record, genome_rds: Path?, read_rds: Path?)    // amr.rds of GENOME_AMR (read_genome_amr()) and of READS_AMR (read_reads_amr())
+	record(meta: Record, genome_rds: Path?, read_rds: Path?)    // meta: of the genome (id, sample_id), record(sample_id) for the reads without genome; amr.rds of GENOME_AMR (read_genome_amr()) and of READS_AMR (read_reads_amr())
 	stage:
 	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
 	stageAs(genome_rds, 'genome_amr.rds')    // distinct names: both are named amr.rds
@@ -91,20 +91,14 @@ workflow AMR_REPORT {
 	main:
 	def libs = [file("${moduleDir}/assets/lib_io.R"), file("${moduleDir}/assets/lib_genome_amr.R"), file("${moduleDir}/assets/lib_reads_amr.R"), file("${moduleDir}/assets/lib_typing.R")]    // sourced by the report template
 
-	// Each genome with the reads of its sample (meta.sample_id of the genome = meta.id of the reads; the reads of a sample with
-	// several genomes go with each of them), and the reads of the samples without genome
+	// Each genome with the reads of its sample, and the reads of the samples without genome: a join on sample_id (meta.sample_id
+	// of the genome, meta.id of the reads; the typed join pairs every genome of a sample with its reads, whatever their order),
+	// keeping the unmatched ones (remainder: genome_rds null for the reads without genome, read_rds null for a genome without
+	// reads); the meta always holds the sample_id
 	def merged_ch = AMR_MERGE(
-		genomes.map({ r -> record(genome: true, meta: r.meta, rds: r.rds) })
-			.mix(reads.map({ r -> record(genome: false, meta: r.meta, rds: r.rds) }))
-			.collect()
-			.flatMap({ rs ->
-				def gs = rs.findAll({ r -> r.genome }).toList()
-				def rd = rs.findAll({ r -> !r.genome }).toList()
-				def sample_ids = gs.collect({ g -> g.meta.sample_id }).toList()
-				def with_genome = gs.collect({ g -> record(meta: g.meta, genome_rds: g.rds, read_rds: rd.find({ x -> x.meta.id == g.meta.sample_id })?.rds) }).toList()
-				def without_genome = rd.findAll({ x -> !sample_ids.contains(x.meta.id) }).collect({ x -> record(meta: x.meta, genome_rds: null, read_rds: x.rds) }).toList()
-				with_genome + without_genome
-			})
+		genomes.map({ r -> record(sample_id: r.meta.sample_id, meta: r.meta, genome_rds: r.rds) })
+			.join(reads.map({ r -> record(sample_id: r.meta.id, read_rds: r.rds) }), by: 'sample_id', remainder: true)
+			.map({ r -> record(meta: r.meta ?: record(sample_id: r.sample_id), genome_rds: r.genome_rds, read_rds: r.read_rds) })    // the meta of the reads without genome: their sample_id
 	)
 
 	def multiqc_ch = AMR_MULTIQC(
