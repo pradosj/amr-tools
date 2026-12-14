@@ -21,7 +21,7 @@
 				"checkm2": {
 					"type": "string",
 					"default": "results/db/checkm2",
-					"description": "CheckM2 database (GENOME_QC): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz, .tar.bz2, .tar.xz; path or URL), e.g. db/checkm2.tar.gz of wf/db"
+					"description": "CheckM2 database (GENOME_QC): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz; path or URL), e.g. db/checkm2.tar.gz of wf/db"
 				}
 			}
 		},

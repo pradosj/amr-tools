@@ -11,7 +11,7 @@
 				"amrfinderplus": {
 					"type": "string",
 					"default": "results/db/amrfinderplus",
-					"description": "AMRFinderPlus database (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz, .tar.bz2, .tar.xz; path or URL), e.g. db/amrfinderplus.tar.gz of wf/db"
+					"description": "AMRFinderPlus database (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz; path or URL), e.g. db/amrfinderplus.tar.gz of wf/db"
 				}
 			}
 		},

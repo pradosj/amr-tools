@@ -71,7 +71,7 @@ See `nextflow_schema.json` for all the options.
 
 The pipeline uses three databases: CheckM2, the orgfinder reference genomes (built from NCBI, the longest) and AMRFinderPlus.
 Each one is given by its own option, `--db.checkm2`, `--db.org_db` and `--db.amrfinderplus`: a folder, used when it
-exists and built otherwise, or a tar archive of its content (`.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`), given as
+exists and built otherwise, or a tar archive of its content (`.tar`, `.tar.gz`, `.tgz`), given as
 a path or an URL. Only the databases of the tools used are read or built. A database built by a run is saved to
 `<output dir>/db/<name>`: with the defaults (`results/db/checkm2`, `results/db/org_db`, `results/db/amrfinderplus`)
 the first run fills `results/db` and the next runs reuse it.

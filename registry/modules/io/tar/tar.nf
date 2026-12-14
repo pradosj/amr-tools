@@ -1,7 +1,7 @@
 nextflow.enable.types = true
 
 // Archive the content of a folder (following the symbolic links); the compression is given by the
-// extension of archive_name (.tar, .tar.gz/.tgz, .tar.bz2, .tar.xz)
+// extension of archive_name (.tar, .tar.gz/.tgz: gzip is the only compressor of the image)
 process TAR {
     container 'docker.io/ubuntu:24.04'
     memory 4.GB
@@ -14,13 +14,9 @@ process TAR {
     output:
     file(archive_name)
 
-    script:
-    def flag = (archive_name.endsWith('.tar.gz') || archive_name.endsWith('.tgz')) ? 'z' :
-        archive_name.endsWith('.tar.bz2') ? 'j' :
-        archive_name.endsWith('.tar.xz') ? 'J' :
-        ''
+    script:    // -a: the compression given by the extension of archive_name
     """
-    tar -c${flag}h -f "${archive_name}" -C "${dir}" \$(ls -A "${dir}")
+    tar -cah -f "${archive_name}" -C "${dir}" \$(ls -A "${dir}")
     """
 
     stub:

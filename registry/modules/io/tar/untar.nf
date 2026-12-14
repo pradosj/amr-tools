@@ -12,15 +12,10 @@ process UNTAR {
     output:
     file(dir_name)
 
-    script:
-    def name = archive.name
-    def flag = (name.endsWith('.tar.gz') || name.endsWith('.tgz')) ? 'z' :
-        name.endsWith('.tar.bz2') ? 'j' :
-        name.endsWith('.tar.xz') ? 'J' :
-        ''
+    script:    // tar detects the compression of the archive file (.tar, .tar.gz/.tgz: gzip is the only compressor of the image)
     """
     mkdir -p "${dir_name}"
-    tar -x${flag} -f "${archive}" -C "${dir_name}"
+    tar -xf "${archive}" -C "${dir_name}"
     """
 
     stub:    // tree of the archive, with empty files (tar detects the compression when listing a file)

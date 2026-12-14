@@ -72,9 +72,9 @@ def patternList(patterns: String) -> List<String> {
 	return patterns.replaceAll(/,(?![^{}]*\})/, "\n").tokenize("\n").collect({ p -> p.trim() }).toList()
 }
 
-// Whether a path (or URL) is a tar archive: .tar, .tar.gz, .tgz, .tar.bz2 or .tar.xz (the formats of UNTAR)
+// Whether a path (or URL) is a tar archive: .tar, .tar.gz or .tgz (the formats of UNTAR, whose image has gzip only)
 def isTarArchive(path: String) -> Boolean {
-	return path ==~ /.+\.(tar|tar\.gz|tgz|tar\.bz2|tar\.xz)$/
+	return path ==~ /.+\.(tar|tar\.gz|tgz)$/
 }
 
 // Sample id of a FASTA file: its name without the .fasta, .fa or .fna extension, optionally followed by .gz
