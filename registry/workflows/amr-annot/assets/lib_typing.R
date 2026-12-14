@@ -5,13 +5,13 @@ library(Biostrings)
 
 #' AMR results of assemblies
 #'
-#' @param amr_path Results folders of the assemblies (amr/assemblies/<assembly_id>.amr).
+#' @param amr_path Results folders of the assemblies (amr/assemblies/<genome_id>.amr).
 #' @param assembly_path FASTA files of the assemblies.
 #' @param sample_id,assembler_name Sample id and assembler name of the assemblies (columns meta.id and meta.assembler_name).
 #' @return A tibble with one row per assembly, the results of each tool in a list column.
 read_assemblies_amr <- function(amr_path, assembly_path, sample_id, assembler_name) {
 	tibble(amr_path = fs::path(amr_path), assembly_path = fs::path(assembly_path), meta.id = sample_id, meta.assembler_name = assembler_name) |>
-		mutate(assembly_id = str_c(meta.id,"__",meta.assembler_name)) |>
+		mutate(genome_id = str_c(meta.id,"__",meta.assembler_name)) |>
 		mutate(org_name = map_chr(fs::path(amr_path,"org_name.txt"),read_org_name)) |>
 		mutate(orgfinder_tax = map(fs::path(amr_path,"orgfinder","tax.tsv"),read_orgfinder_tax)) |>
 		mutate(orgfinder_ani = map(fs::path(amr_path,"orgfinder","ani.tsv"),read_orgfinder_tsv)) |>
@@ -22,7 +22,7 @@ read_assemblies_amr <- function(amr_path, assembly_path, sample_id, assembler_na
 		mutate(amrfinderplus = map(fs::path(amr_path,"amrfinderplus","report.tsv"),read_amrfinderplus_tsv)) |>
 		mutate(mobtyper = map(fs::path(amr_path,"mobtyper.tsv"),read_mobtyper_tsv)) |>
 		select(!c(amr_path,assembly_path)) |>
-		relocate(assembly_id,meta.id,meta.assembler_name)
+		relocate(genome_id,meta.id,meta.assembler_name)
 }
 
 #' AMR results of reads samples
@@ -57,15 +57,15 @@ db_aggregate <- function(assemblies_rds, reads_rds) {
 #' @return A list with the tibbles `samples` and `assemblies`, as db_aggregate().
 db_load <- function(amr_dir) {
 	assembly_path <- fs::dir_ls(fs::path(amr_dir,"amr/assemblies"),glob = "*.fasta",fail=FALSE)
-	assembly_id <- fs::path_file(assembly_path) |> fs::path_ext_remove()
+	genome_id <- fs::path_file(assembly_path) |> fs::path_ext_remove()
 	reads_amr_path <- fs::dir_ls(fs::path(amr_dir,"amr/reads"),glob="*.reads_amr",type="directory",fail=FALSE)
 	list(
 		samples = read_reads_amr(reads_amr_path,fs::path_file(reads_amr_path) |> fs::path_ext_remove()),
 		assemblies = read_assemblies_amr(
 			fs::path_ext_set(assembly_path,".amr"),
 			assembly_path,
-			str_extract(assembly_id,"(.*)__(.*)",1),
-			str_extract(assembly_id,"(.*)__(.*)",2)
+			str_extract(genome_id,"(.*)__(.*)",1),
+			str_extract(genome_id,"(.*)__(.*)",2)
 		)
 	)
 }
@@ -89,50 +89,50 @@ amr_tables <- function(db) {
 summarise_assembly <- function(db) {
 	
 	assemblies <- db$assemblies |> 
-		select(assembly_id,meta.id,meta.assembler_name,contigs) |> 
+		select(genome_id,meta.id,meta.assembler_name,contigs) |> 
 		unnest(contigs) |> 
-		group_by(assembly_id,meta.id,meta.assembler_name) |> 
+		group_by(genome_id,meta.id,meta.assembler_name) |> 
 		bind_rows(tibble(contig_length=numeric(0),GC=numeric(0))) |>
 		summarise(num_contig=n(),assembly_length=sum(contig_length),GC=weighted.mean(GC,contig_length),N50=N50(contig_length)) |>
 		ungroup()
-	mlst <- db$assemblies |> select(assembly_id,mlst) |> unnest(mlst) |> bind_rows(tibble(mlst_type=character(0))) |> select(assembly_id,mlst_type)
+	mlst <- db$assemblies |> select(genome_id,mlst) |> unnest(mlst) |> bind_rows(tibble(mlst_type=character(0))) |> select(genome_id,mlst_type)
 
 	org_name <- db$assemblies |> 
-		select(assembly_id,org_name,orgfinder_tax) |>
+		select(genome_id,org_name,orgfinder_tax) |>
 		mutate(org=map2(orgfinder_tax,org_name,~left_join(enframe(.y,name = NULL,value="org_name"),.x) |> select(!org_name) )) |>
 		unnest(org) |>
 		bind_rows(tibble(species_name=character(0),genus_name=character(0))) |>
-		select(assembly_id,org_name,species_name,genus_name)
+		select(genome_id,org_name,species_name,genus_name)
 
 	orgfinder <- db$assemblies |> 
 		mutate(orgfinder = map2(orgfinder_ani,orgfinder_tax,~left_join(.x,.y,by="org_name"))) |>
-		select(assembly_id,orgfinder) |> 	
+		select(genome_id,orgfinder) |> 	
 		unnest(orgfinder) |> 
 		bind_rows(tibble(org_name=character(0),ANI=numeric(0),species_name=character(0),genus_name=character(0))) |>
-		select(assembly_id,org_name,ANI,species_name,genus_name) |>
-		group_by(assembly_id) |>
+		select(genome_id,org_name,ANI,species_name,genus_name) |>
+		group_by(genome_id) |>
 		slice_max(ANI,n=1,with_ties = FALSE) |>
 		ungroup()
 	
 	assemblies  |>
-		relocate(assembly_id) |>
-		left_join(org_name,by="assembly_id",relationship = "one-to-one")	|>
-		left_join(mlst,by="assembly_id",relationship = "one-to-one") |>
-		left_join(rename_with(orgfinder,.cols=!assembly_id,~str_c("orgfinder.",.)),by="assembly_id",relationship = "one-to-one")
+		relocate(genome_id) |>
+		left_join(org_name,by="genome_id",relationship = "one-to-one")	|>
+		left_join(mlst,by="genome_id",relationship = "one-to-one") |>
+		left_join(rename_with(orgfinder,.cols=!genome_id,~str_c("orgfinder.",.)),by="genome_id",relationship = "one-to-one")
 }
 
 summarise_resistances <- function(db) {
 	bind_rows(
 		resfinder = db$assemblies |> 
-			select(assembly_id,meta.id,meta.assembler_name,resfinder) |> 
+			select(genome_id,meta.id,meta.assembler_name,resfinder) |> 
 			unnest(resfinder) |>
 			bind_rows(tibble(contig_id=character(0),resistance_name=character(0),coverage=numeric(0),identity=numeric(0),position=character(0))) |>
-			select(assembly_id,meta.id,meta.assembler_name,contig_id,resistance_name,coverage,identity,position),
+			select(genome_id,meta.id,meta.assembler_name,contig_id,resistance_name,coverage,identity,position),
 		amrfinderplus = db$assemblies |> 
-			select(assembly_id,meta.id,meta.assembler_name,amrfinderplus) |> 
+			select(genome_id,meta.id,meta.assembler_name,amrfinderplus) |> 
 			unnest(amrfinderplus) |>
 			bind_rows(tibble(contig_id=character(0),resistance_name=character(0),coverage=numeric(0),identity=numeric(0),position=character(0))) |>
-			select(assembly_id,meta.id,meta.assembler_name,contig_id,resistance_name,coverage,identity,position),
+			select(genome_id,meta.id,meta.assembler_name,contig_id,resistance_name,coverage,identity,position),
 		resfinder_long_reads = db$samples |> 
 			select(meta.id,resfinder_long_reads) |> 
 			unnest(resfinder_long_reads) |>
@@ -145,45 +145,45 @@ summarise_resistances <- function(db) {
 			select(meta.id,contig_id,resistance_name,coverage,identity,position),
 		.id = "source"
 	) |>
-		arrange(assembly_id,meta.id,meta.assembler_name,contig_id,resistance_name,desc(coverage),desc(identity)) |>
+		arrange(genome_id,meta.id,meta.assembler_name,contig_id,resistance_name,desc(coverage),desc(identity)) |>
 		ungroup()
 }
 
 summarise_plasmidfinder_hits <- function(db) {
-	select(db$assemblies,assembly_id,meta.id,meta.assembler_name,plasmidfinder) |> 
+	select(db$assemblies,genome_id,meta.id,meta.assembler_name,plasmidfinder) |> 
 		unnest(plasmidfinder) |>
 		bind_rows(tibble(contig_id=character(0),plasmid_type=character(0),coverage=numeric(0),identity=numeric(0),positions_in_contig=character(0))) |>
-		select(assembly_id,meta.id,meta.assembler_name,contig_id,plasmid_type,coverage,identity,position=positions_in_contig) |>
-		left_join(summarise_contigs(db) |> select(assembly_id,contig_id,contig_length,contig_is_plasmid=is_plasmid)) |>
-		arrange(assembly_id,meta.id,meta.assembler_name,contig_id,desc(coverage),desc(identity)) |>
+		select(genome_id,meta.id,meta.assembler_name,contig_id,plasmid_type,coverage,identity,position=positions_in_contig) |>
+		left_join(summarise_contigs(db) |> select(genome_id,contig_id,contig_length,contig_is_plasmid=is_plasmid)) |>
+		arrange(genome_id,meta.id,meta.assembler_name,contig_id,desc(coverage),desc(identity)) |>
 		ungroup()
 }
 
 summarise_contigs <- function(db) {
 	contigs <- db$assemblies |> 
-		select(assembly_id,meta.id,meta.assembler_name,contigs) |> 
+		select(genome_id,meta.id,meta.assembler_name,contigs) |> 
 		unnest(contigs)
 	res <- summarise_resistances(db) |>
-		group_by(assembly_id,contig_id) |>
+		group_by(genome_id,contig_id) |>
 		summarise(resistance_names = list(str_unique(resistance_name)))
 	plf <- db$assemblies |> 
-		select(assembly_id,plasmidfinder) |> 
+		select(genome_id,plasmidfinder) |> 
 		unnest(plasmidfinder) |>
 		bind_rows(tibble(contig_id=character(0),plasmid_type=character(0))) |>
-		group_by(assembly_id,contig_id) |>
+		group_by(genome_id,contig_id) |>
 		summarise(plasmid_types=list(str_unique(plasmid_type)))
 	mob <- db$assemblies |> 
-		select(assembly_id,mobtyper) |> 
+		select(genome_id,mobtyper) |> 
 		unnest(mobtyper) |>
 		bind_rows(tibble(contig_id=character(0),relaxase_types=character(0))) |>
 		mutate(relaxase_types = str_split(relaxase_types,",") |> map(str_unique)) |>
-		select(assembly_id,contig_id,relaxase_types)
+		select(genome_id,contig_id,relaxase_types)
 	contigs |>
 		bind_rows(tibble(contig_id=character(0),contig_length=numeric(0),GC=numeric(0),tag_topology=character(0))) |>
-		select(assembly_id,meta.id,meta.assembler_name,contig_id,contig_length,GC,topology=tag_topology) |>
-		left_join(res,by=c("assembly_id","contig_id"),relationship = "one-to-one") |>
-		left_join(plf,by=c("assembly_id","contig_id"),relationship = "one-to-one") |>
-		left_join(mob,by=c("assembly_id","contig_id"),relationship = "one-to-one")  |>
+		select(genome_id,meta.id,meta.assembler_name,contig_id,contig_length,GC,topology=tag_topology) |>
+		left_join(res,by=c("genome_id","contig_id"),relationship = "one-to-one") |>
+		left_join(plf,by=c("genome_id","contig_id"),relationship = "one-to-one") |>
+		left_join(mob,by=c("genome_id","contig_id"),relationship = "one-to-one")  |>
 		mutate(is_plasmid = (contig_length<=500000) & lengths(plasmid_types)>0)
 }
 

@@ -92,12 +92,12 @@ process MULTITABLE_QC {
 		tbl[["assemblies"]] <- tbl[["assemblies"]] |>
 			left_join(
 				qc[["assemblies"]] |> select(!any_of(c("assembly.num_contig", "assembly.total_len", "assembly.N50", "assembly.GC_pct"))),
-				by = c("meta.id", "meta.assembler_name"), relationship = "one-to-one"
+				by = "genome_id", relationship = "one-to-one"
 			)
 		tbl[["contigs"]] <- tbl[["contigs"]] |>
 			left_join(
-				qc[["contigs"]] |> select(meta.id, meta.assembler_name, contig_id, long_meandepth, short_meandepth, qc_topology = topology),
-				by = c("meta.id", "meta.assembler_name", "contig_id"), relationship = "one-to-one"
+				qc[["contigs"]] |> select(genome_id, contig_id, long_meandepth, short_meandepth, qc_topology = topology),
+				by = c("genome_id", "contig_id"), relationship = "one-to-one"
 			) |>
 			mutate(topology = coalesce(as.character(qc_topology), as.character(topology)), qc_topology = NULL)
 	}

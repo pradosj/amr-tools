@@ -146,7 +146,7 @@ plotly::config(displayModeBar=FALSE)
 ### amrfinder+
 ```{r}
 amrfinderplus <- db$assemblies |>
-	select(assembly_id,amrfinderplus) |>
+	select(genome_id,amrfinderplus) |>
 	unnest(amrfinderplus) |>
 	bind_rows(tibble(Class=character(0),Subclass=character(0),resistance_name=character(0)))
 bind_rows(
@@ -157,7 +157,7 @@ bind_rows(
 				parent=""
 			) |> summarize(
 				n = n(),
-				hovertext = str_glue("{n} hits in {n_distinct(assembly_id)} samples\n")
+				hovertext = str_glue("{n} hits in {n_distinct(genome_id)} samples\n")
 			),
 	 amrfinderplus |>
 			group_by(
@@ -166,7 +166,7 @@ bind_rows(
 				parent=Class
 			) |> summarize(
 				n = n(),
-				hovertext = str_glue("{n} hits in {n_distinct(assembly_id)} samples\n")
+				hovertext = str_glue("{n} hits in {n_distinct(genome_id)} samples\n")
 			),
 	 amrfinderplus |>
 			group_by(
@@ -175,7 +175,7 @@ bind_rows(
 				parent=str_c(Class,Subclass),
 			) |> summarize(
 				n = n(),
-				hovertext = str_glue("{n} hits in {n_distinct(assembly_id)} samples\n")
+				hovertext = str_glue("{n} hits in {n_distinct(genome_id)} samples\n")
 			)
 ) %>%
 plotly::plot_ly(
@@ -200,7 +200,7 @@ Row
 -------------------------
 ```{r}
 amrfinderplus <- db$assemblies |>
-	select(assembly_id,amrfinderplus) |>
+	select(genome_id,amrfinderplus) |>
 	unnest(amrfinderplus) |>
 	bind_rows(tibble(Class=character(0),Subclass=character(0),resistance_name=character(0)))
 bind_rows(
@@ -211,7 +211,7 @@ bind_rows(
 				parent=""
 			) |> summarize(
 				n = n(),
-				hovertext = str_glue("{n} hits in {n_distinct(assembly_id)} samples\n")
+				hovertext = str_glue("{n} hits in {n_distinct(genome_id)} samples\n")
 			),
 	 amrfinderplus |>
 			group_by(
@@ -220,7 +220,7 @@ bind_rows(
 				parent=Class
 			) |> summarize(
 				n = n(),
-				hovertext = str_glue("{n} hits in {n_distinct(assembly_id)} samples\n")
+				hovertext = str_glue("{n} hits in {n_distinct(genome_id)} samples\n")
 			),
 	 amrfinderplus |>
 			group_by(
@@ -229,7 +229,7 @@ bind_rows(
 				parent=str_c(Class,Subclass),
 			) |> summarize(
 				n = n(),
-				hovertext = str_glue("{n} hits in {n_distinct(assembly_id)} samples\n")
+				hovertext = str_glue("{n} hits in {n_distinct(genome_id)} samples\n")
 			)
 ) %>%
 plotly::plot_ly(
@@ -305,8 +305,8 @@ assemblies |>
 ### contigs
 ```{r}
 contigs |>
-	left_join(assemblies,by="assembly_id",suffix = c("",".y")) |>
-	select(species_name,assembly_id,contig_id,contig_length,GC,topology,is_plasmid) |>
+	left_join(assemblies,by="genome_id",suffix = c("",".y")) |>
+	select(species_name,genome_id,contig_id,contig_length,GC,topology,is_plasmid) |>
 	mutate(GC = 100*GC) |>
 	reactable(
 		pagination = FALSE,
@@ -315,7 +315,7 @@ contigs |>
 		defaultSortOrder = "desc",
 	  defaultColDef = colDef(headerClass = "header", align = "left"),
 		defaultExpanded = FALSE,
-		groupBy = c("species_name","assembly_id"),
+		groupBy = c("species_name","genome_id"),
 		filterable = TRUE,
 		columns = list(
 			species_name = colDef(
@@ -378,7 +378,7 @@ summarise_resistances(db) |>
 
 ```{r fig.height=6, fig.width=4, eval=FALSE}
 CONTIGS <- contigs |>
-	mutate(id = str_c(assembly_id,contig_id)) |>
+	mutate(id = str_c(genome_id,contig_id)) |>
 	filter(is_plasmid) |>
 	filter(lengths(resistance_names)>0) |>
 	mutate(id=fct_reorder(id,contig_length,mean)) 
@@ -433,7 +433,7 @@ Row
 ### Assemblies
 ```{r}
 assemblies |>
-	select(mlst_type,assembly_id,num_contig,assembly_length,N50,GC,species_name,orgfinder.species_name,orgfinder.ANI) |>
+	select(mlst_type,genome_id,num_contig,assembly_length,N50,GC,species_name,orgfinder.species_name,orgfinder.ANI) |>
 	mutate(GC=100*GC) |>
 	group_by(species_name) |>
 	gt::gt(row_group_as_column=TRUE) |>
@@ -458,7 +458,7 @@ plotly::plot_ly(
 	x = ~num_contig,
 	y = ~assembly_length,
 	text = ~str_glue('
-		{assembly_id}
+		{genome_id}
 		{sprintf("%s (%.1f%%)",orgfinder.species_name,orgfinder.ANI)}
 		ST: {mlst_type}
 		GC: {sprintf("%.1f%%",100*GC)}
@@ -471,14 +471,14 @@ plotly::config(displayModeBar=FALSE)
 ### Assembly Lengths
 ```{r}
 D <- contigs |>
-	left_join(select(assemblies,assembly_id,species_name,genus_name),by="assembly_id") |>
-	mutate(assembly_id = fct_reorder(assembly_id,contig_length,sum)) |>
+	left_join(select(assemblies,genome_id,species_name,genus_name),by="genome_id") |>
+	mutate(genome_id = fct_reorder(genome_id,contig_length,sum)) |>
 	mutate(contig_id = fct_reorder(contig_id,contig_length,sum))
 
 if (n_distinct(D$genus_name)>0) {
 	ggplot(D) + 
 		facet_grid(genus_name~.,space = "free_y",scales="free_y") +
-		geom_col(aes(x=contig_length,y=assembly_id,group=contig_id,fill=is_plasmid),color="black",position="stack") + 
+		geom_col(aes(x=contig_length,y=genome_id,group=contig_id,fill=is_plasmid),color="black",position="stack") + 
 		scale_x_continuous(position="top",labels = scales::label_number(scale_cut = scales::cut_short_scale())) +
 		theme_bw() + theme(legend.position="top") +
 		theme(strip.text.y = element_text(angle=0))

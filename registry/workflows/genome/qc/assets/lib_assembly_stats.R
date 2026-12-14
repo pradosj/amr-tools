@@ -1,4 +1,4 @@
-# QC statistics of an assembly (MERGE_QC_STATS, written as qc.rds and qc.json) and the table of all the assemblies (GENOME_MULTIQC). Sourced after lib_io.R.
+# QC statistics of an assembly (MERGE_QC_STATS, a one row tibble written as qc.rds and qc.json) and the table of all the assemblies (GENOME_MULTIQC). Sourced after lib_io.R.
 
 library(tidyverse)
 library(Biostrings)
@@ -47,13 +47,16 @@ samtools_stats_summary <- function(stats_file) {
 #' @param dir Folder holding assembly.fasta and, when available, {long,short}_reads.bam.stats (samtools stats),
 #'  {long,short}_reads.coverage.tsv (samtools coverage), checkm2_quality_report.tsv and assembly.info/topology.json
 #'  (the topology of the contigs given by the assembler, see read_info_topology()).
-#' @return A list: assembly (one row tibble: num_contig, total_len, min_len, median_len, max_len, N50, GC_pct,
+#' @param genome_id Id of the genome (<sample id>__<assembler name>).
+#' @return A tibble of one row (like read_assemblies_amr() of the AMR results): genome_id, and the list columns (a tibble
+#'  each) assembly (one row: num_contig, total_len,
+#'  min_len, median_len, max_len, N50, GC_pct,
 #'  long_meandepth, short_meandepth (mean depth of the contigs weighted by their length, NA without reads),
 #'  checkm2.Completeness, checkm2.Contamination, checkm2.Average_Gene_Length (NA without CheckM2)), contigs
 #'  (see fa_extract_contigs_stats(), plus long_meandepth, short_meandepth and topology: circular, linear or NA),
 #'  long_reads and short_reads
 #'  (see samtools_stats_summary()).
-merge_genome_qc_stats <- function(dir) {
+merge_genome_qc_stats <- function(dir, genome_id) {
   
 	# Extract contigs stats
 	contigs <- local({
@@ -85,36 +88,35 @@ merge_genome_qc_stats <- function(dir) {
 	assembly$checkm2 <- list(read_checkm2_quality_tsv(fs::path(dir,'checkm2_quality_report.tsv')))
 	assembly <- unnest(assembly,checkm2,keep_empty=TRUE,names_sep=".")
 
-	# Add long/short reads stats
-	list(
-		assembly = assembly,
-		contigs = contigs,
-		long_reads = samtools_stats_summary(fs::path(dir,'long_reads.bam.stats')),
-		short_reads = samtools_stats_summary(fs::path(dir,'short_reads.bam.stats'))
+	# One row: the genome id, and the statistics of the assembly, of its contigs and of the long/short reads alignments
+	tibble(
+		genome_id = genome_id,
+		assembly = list(assembly),
+		contigs = list(contigs),
+		long_reads = list(samtools_stats_summary(fs::path(dir,'long_reads.bam.stats'))),
+		short_reads = list(samtools_stats_summary(fs::path(dir,'short_reads.bam.stats')))
 	)
 }
 
 #' Tables of the QC statistics of assemblies
 #'
-#' @param files The qc.rds files of MERGE_QC_STATS (the lists of merge_genome_qc_stats() with meta: id, assembler_name).
-#' @return A list of two tibbles: assemblies (one row per assembly: the columns of meta, assembly, short_reads and
-#'  long_reads prefixed by their block name, e.g. meta.id, assembly.N50, long_reads.pct_mapped; without depth_hist,
-#'  assembly.median_len and assembly.checkm2.Average_Gene_Length) and contigs (one row per contig: meta.id,
-#'  meta.assembler_name and the columns of contigs).
+#' @param files The qc.rds files of MERGE_QC_STATS (the one row tibbles of merge_genome_qc_stats()).
+#' @return A list of two tibbles: assemblies (one row per assembly: genome_id, then the
+#'  columns of assembly, short_reads and long_reads prefixed by their block name, e.g. assembly.N50,
+#'  long_reads.pct_mapped; without depth_hist,
+#'  assembly.median_len and assembly.checkm2.Average_Gene_Length) and contigs (one row per contig: genome_id and the
+#'  columns of contigs).
 aggregate_assembly_stats <- function(files) {
-		qc <- tibble(qc=map(files,readRDS))
-		
-		assemblies <- qc %>% 
-			unnest_wider(qc) %>%
-			select(meta,assembly,short_reads,long_reads) %>% 
-			unnest_wider(everything(),names_sep=".") %>% 
-			select(!c(ends_with(".depth_hist"),assembly.checkm2.Average_Gene_Length,assembly.median_len))
-		
-		contigs <- qc %>% 
-			unnest_wider(qc) %>%
-			select(meta,contigs) %>% 
-			unnest_wider(meta,names_sep=".") %>% 
-			unnest(contigs)
-		
-		list(assemblies=assemblies,contigs=contigs)
+	qc <- bind_rows(map(files, readRDS))
+
+	assemblies <- qc |>
+		select(genome_id, assembly, short_reads, long_reads) |>
+		unnest_wider(c(assembly, short_reads, long_reads), names_sep = ".") |>
+		select(!c(ends_with(".depth_hist"), assembly.checkm2.Average_Gene_Length, assembly.median_len))
+
+	contigs <- qc |>
+		select(genome_id, contigs) |>
+		unnest(contigs)
+
+	list(assemblies = assemblies, contigs = contigs)
 }

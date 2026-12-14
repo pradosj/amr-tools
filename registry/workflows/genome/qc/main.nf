@@ -33,8 +33,9 @@ record GenomeQcInput {
 	info: Path?                 // info folder of the genome (topology.json: topology of the contigs), null when there is none
 }
 
-// Gather the QC statistics of an assembly (merge_genome_qc_stats() of lib_assembly_stats.R, plus the meta id and assembler_name):
-// qc.rds, read by GENOME_MULTIQC, and qc.json, the same list in JSON, both written in a copy of the info folder of the genome
+// Gather the QC statistics of an assembly (merge_genome_qc_stats() of lib_assembly_stats.R: a one row tibble, like the amr.rds
+// of AMR_ANNOT): qc.rds, read by GENOME_MULTIQC, and qc.json, the same table in JSON, both written in a copy of the info folder
+// of the genome
 // (info: the files of the info folder given, plus qc.rds and qc.json; the info folder of the genome as published by the pipelines)
 process MERGE_QC_STATS {
 	container "registry.gitlab.unige.ch/amr-genomics/rscript:v3"
@@ -60,9 +61,7 @@ process MERGE_QC_STATS {
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
 	source("assets/lib_assembly_stats.R")
-	qc <- merge_genome_qc_stats("./stats")
-	pluck(qc,"meta","id") <- '${meta.id}'
-	pluck(qc,"meta","assembler_name") <- '${meta.assembler_name}'
+	qc <- merge_genome_qc_stats("./stats", '${meta.id}__${meta.assembler_name}')    # a one row tibble
 	dir.create("info")
 	file.copy(list.files("stats/assembly.info", full.names = TRUE), "info", recursive = TRUE)    # nothing without info folder
 	saveRDS(qc, "info/qc.rds")
