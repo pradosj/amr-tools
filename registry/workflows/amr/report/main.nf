@@ -1,6 +1,6 @@
 nextflow.enable.types = true
 
-include { RMD_RENDER } from './modules/r/rmd/render'
+include { QUARTO_RENDER } from './modules/r/quarto/render'
 
 
 // The AMR results of a genome merged with the ones of the reads of its sample (merge_amr() of lib_typing.R: a one row tibble,
@@ -104,12 +104,14 @@ workflow AMR_REPORT {
 	def multiqc_ch = AMR_MULTIQC(
 		merged_ch.map({ r -> r.rds }).collect().flatMap({ fs -> fs.isEmpty() ? [] : [fs.toList().toSorted()] })
 	)
-	def html_ch = RMD_RENDER(multiqc_ch.map({ r -> record(
-		template: file("${moduleDir}/assets/multireport.Rmd"),
-		inputs: [r.rds] + libs,
-		render_params: "db_rds='${r.rds.name}'"
+	def html_ch = QUARTO_RENDER(multiqc_ch.map({ r -> record(
+		meta: null,
+		template: file("${moduleDir}/assets/multireport.qmd"),
+		extra: null,
+		files: [r.rds] + libs,    // staged next to the template
+		args: "-P 'db_rds:${r.rds.name}'"
 	) }))
 
 	emit:
-	multiqc: Channel<Record> = multiqc_ch.combine(html_ch).map({ t, h -> t + record(html: h) })    // records with fields rds, tables_rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
+	multiqc: Channel<Record> = multiqc_ch.combine(html_ch).map({ t, h -> t + record(html: h.html) })    // records with fields rds, tables_rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
 }
