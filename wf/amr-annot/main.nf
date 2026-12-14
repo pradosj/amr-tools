@@ -2,14 +2,14 @@ nextflow.enable.types = true
 
 include { AMR_ANNOT; AmrParams; Genome } from './workflows/amr-annot/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
-include { DATABASES; DbParams; Db } from './subworkflows/db/main.nf'
+include { DB_ORGFINDER; DB_AMRFINDER; DbParams; defaultDb } from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and AMR_ANNOT options
 params {
 	input: Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from the patterns of the files
-	db: DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
+	db: DbParams = record(org_db: 'results/db/org_db', amrfinderplus: 'results/db/amrfinderplus')    // each database: a folder (built when missing), or a tar archive of it (path or URL)
 	genomes: GenomesParams = record(fasta: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
 	amr: AmrParams = record(
@@ -35,15 +35,16 @@ workflow {
 	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
 	def genomes: Channel<Genome> = reads.genomes
 		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), fasta: r.path) })
-	def dbs = DATABASES(params.db, ((params.amr?.orgfinder?.skip ? [] : [Db.ORG_DB]) + (params.amr?.amrfinderplus?.skip ? [] : [Db.AMRFINDERPLUS])).toSet())
-	def amr_annot = AMR_ANNOT(params.amr, dbs.org_db, dbs.amrfinderplus, genomes, reads.short_reads, reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }))
+	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: defaultDb('org_db'))
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))
+	def amr_annot = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), genomes, reads.short_reads, reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }))
 
 	publish:
 	samplesheet = reads.samplesheet
 	amr_genomes = amr_annot.genomes_amr
 	amr_reads = amr_annot.reads_amr
 	amr_multiqc = amr_annot.multiqc
-	db = dbs.built
+	db = channel.empty().mix(org_db).mix(amrfinder_db).filter({ d -> d?.built })    // the databases built by this run
 }
 
 output {

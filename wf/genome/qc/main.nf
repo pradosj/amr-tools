@@ -2,14 +2,14 @@ nextflow.enable.types = true
 
 include { GENOME_QC; GenomeQcParams } from './workflows/qc/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
-include { DATABASES; DbParams; Db } from './subworkflows/db/main.nf'
+include { DB_CHECKM2; DbParams; defaultDb } from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and GENOME_QC options
 params {
 	input: Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from the patterns of the files
-	db: DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
+	db: DbParams = record(checkm2: 'results/db/checkm2')    // CheckM2 database: a folder (built when missing), or a tar archive of it (path or URL)
 	genomes: GenomesParams = record(fasta: null, info: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
 	genome_qc: GenomeQcParams = record(checkm2: record(skip: false, args: ''))
@@ -42,19 +42,19 @@ workflow {
 			info: r.asm.info
 		) })
 
-	def dbs = DATABASES(params.db, (params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? [] : [Db.CHECKM2]).toSet())
+	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: defaultDb('checkm2'))
 	def qc = GENOME_QC(
 		qc_input,
-		dbs.checkm2.map({ db -> record(checkm2: record(
+		checkm2_db.map({ d -> record(checkm2: record(
 			skip: params.genome_qc?.checkm2?.skip,
 			args: params.genome_qc?.checkm2?.args,
-			db: params.genome_qc?.checkm2?.db ?: db    // the database given by --genome_qc.checkm2.db, else the one of the databases folder
+			db: params.genome_qc?.checkm2?.db ?: d?.dir    // the database given by --genome_qc.checkm2.db, else the one of the databases folder
 		)) })
 	)
 
 	publish:
 	samplesheet = reads.samplesheet
-	db = dbs.built
+	db = channel.empty().mix(checkm2_db).filter({ d -> d?.built })    // the database built by this run
 	genomes_qc = qc.assembly_qc
 	genomes_multiqc = qc.multiqc
 }

@@ -5,7 +5,7 @@ include { READS_QC as FILTERED_READS_QC               } from './registry/workflo
 include { READS_ASSEMBLE; AssemblerParams } from './registry/workflows/reads/assemble/main.nf'
 include { GENOME_QC; GenomeQcParams; GenomeQcInput } from './registry/workflows/genome/qc/main.nf'
 include { AMR_ANNOT; AmrParams                        } from './registry/workflows/amr-annot/main.nf'
-include { DATABASES; DbParams; Db                     } from './registry/subworkflows/db/main.nf'
+include { DB_CHECKM2; DB_ORGFINDER; DB_AMRFINDER; DbParams; defaultDb } from './registry/subworkflows/db/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './registry/subworkflows/input/main.nf'
 include { IDENTITY as COPY_ASSEMBLY_FASTA             } from './registry/modules/io/identity'
 include { IDENTITY as COPY_SHORT_READS                } from './registry/modules/io/identity'
@@ -18,7 +18,7 @@ include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 params {
 	verbose: Boolean = false
-	db:      DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
+	db:      DbParams = record(checkm2: 'results/db/checkm2', org_db: 'results/db/org_db', amrfinderplus: 'results/db/amrfinderplus')    // each database: a folder (built when missing), or a tar archive of it (path or URL)
 	input:   Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from --reads and --genomes
 	reads:   ReadsParams = record(ont: null, illumina: null)
 	genomes: GenomesParams = record(fasta: null, info: null)
@@ -223,26 +223,23 @@ workflow {
 		) })
 	def asm_qc_input = given_qc_input.mix(assemblies)
 
-	// Databases: from the databases folder --db.basedir, or built
-	def db_needs: Set<Db> = (
-		(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? [] : [Db.CHECKM2]) +
-		(params.amr?.orgfinder?.skip ? [] : [Db.ORG_DB]) +
-		(params.amr?.amrfinderplus?.skip ? [] : [Db.AMRFINDERPLUS])
-	).toSet()
-	def dbs = DATABASES(params.db, db_needs)
+	// Databases (only the ones of the tools used): the folders or archives of --db, built when missing
+	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: defaultDb('checkm2'))
+	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: defaultDb('org_db'))
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))
 
 	// Compute assemblies QC stats
 	def asm_qc_ch = GENOME_QC(
 		asm_qc_input,
-		dbs.checkm2.map({ db -> record(checkm2: record(
+		checkm2_db.map({ d -> record(checkm2: record(
 			skip: params.genome_qc?.checkm2?.skip,
 			args: params.genome_qc?.checkm2?.args,
-			db: params.genome_qc?.checkm2?.db ?: db    // the database given by --genome_qc.checkm2.db, else the one of the databases folder
+			db: params.genome_qc?.checkm2?.db ?: d?.dir    // the database given by --genome_qc.checkm2.db, else the one of --db.checkm2
 		)) })
 	)
 
 	// Finally run AMR annotations
-	def amr_annot_ch = AMR_ANNOT(params.amr, dbs.org_db, dbs.amrfinderplus, asm_rec.map({ r -> record(meta: r.meta, fasta: r.path) }), sr_rec, lr_rec)
+	def amr_annot_ch = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), asm_rec.map({ r -> record(meta: r.meta, fasta: r.path) }), sr_rec, lr_rec)
 
 	// The multitable of AMR_ANNOT with the QC of the genomes of GENOME_QC
 	// (published without the QC columns when GENOME_QC gives no table)
@@ -265,7 +262,7 @@ workflow {
 
 	publish:
 	samplesheet = inputs.samplesheet
-	db = dbs.built
+	db = channel.empty().mix(checkm2_db).mix(org_db).mix(amrfinder_db).filter({ d -> d?.built })    // the databases built by this run
 
 	reads_long_filtered    = lr_rec
 	reads_short_filtered   = sr_rec

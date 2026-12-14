@@ -5,7 +5,7 @@ include { GENOME_ROTATE } from './workflows/rotate/main.nf'
 include { FIND_ROTATION_ORIGINS } from './workflows/rotation-origins/main.nf'
 include { IDENTITY as COPY_FASTA } from './modules/io/identity'
 include { AmrParams } from './workflows/plasmid-lineage/workflows/amr-annot/main.nf'
-include { DATABASES; DbParams; Db } from './subworkflows/db/main.nf'
+include { DB_AMRFINDER; DbParams; defaultDb } from './subworkflows/db/main.nf'
 include { INPUT_SAMPLES; asIdPath } from './subworkflows/input/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
@@ -13,7 +13,7 @@ include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 // FASTA files of the plasmids to compare (one plasmid per file, all forming the set --name), their rotation, PLASMID_LINEAGE
 // and AMR_ANNOT options
 params {
-	db: DbParams = record(basedir: 'results/db', amrfinderplus: 'amrfinderplus')    // databases folder (built when missing), or tar archive of it (path or URL)
+	db: DbParams = record(amrfinderplus: 'results/db/amrfinderplus')    // AMRFinderPlus database: a folder (built when missing), or a tar archive of it (path or URL)
 	fasta: String
 	name: String = 'plasmids'
 	no_rotation: Boolean = false    // do not rotate the plasmids before the analysis
@@ -56,15 +56,15 @@ workflow {
 		lineage_input_ch = rotated_ch.map({ r -> record(meta: r.meta, fasta: r.path) })
 	}
 
-	def dbs = DATABASES(params.db, (params.amr?.amrfinderplus?.skip ? [] : [Db.AMRFINDERPLUS]).toSet())    // no orgfinder in PLASMID_LINEAGE
-	def lineage = PLASMID_LINEAGE(params.lineage, params.amr, dbs.amrfinderplus, params.name, lineage_input_ch)
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))    // no orgfinder in PLASMID_LINEAGE
+	def lineage = PLASMID_LINEAGE(params.lineage, params.amr, amrfinder_db.map({ d -> d?.dir }), params.name, lineage_input_ch)
 
 	publish:
 	rotated = rotated_ch
 	report = lineage.report
 	amr_genomes = lineage.amr_assemblies
 	amr_multiqc = lineage.amr_multiqc
-	db = dbs.built
+	db = channel.empty().mix(amrfinder_db).filter({ d -> d?.built })    // the database built by this run
 }
 
 output {

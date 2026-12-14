@@ -1,14 +1,15 @@
 nextflow.enable.types = true
 
-include { DATABASES; DB_FOLDER; DbParams; Db } from './subworkflows/db/main.nf'
+include { DB_CHECKM2; DB_ORGFINDER; DB_AMRFINDER; DbParams; defaultDb } from './subworkflows/db/main.nf'
 include { TAR                  } from './modules/io/tar/tar.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
-// Build the databases of the pipelines in the db/ output folder (checkm2/, org_db/, amrfinderplus/), and a tar archive of them
+// Build the databases of the pipelines in the db/ output folder (checkm2/, org_db/, amrfinderplus/), and a tar archive of each
+// one (db/<name>.tar.gz)
 params {
-	db: DbParams = record(basedir: 'results/db', checkm2: 'checkm2', org_db: 'org_db', amrfinderplus: 'amrfinderplus')    // databases folder (or archive) to complete: only the missing databases are built
-	archive: String? = 'amr-tools-db'   // name of the archive (<archive>.tar.gz), null for no archive
+	db: DbParams = record(checkm2: 'results/db/checkm2', org_db: 'results/db/org_db', amrfinderplus: 'results/db/amrfinderplus')    // the databases: only the missing folders are built
+	archive: Boolean = true    // a tar archive of each database
 }
 
 workflow {
@@ -16,25 +17,32 @@ workflow {
 	validateParameters()
 	log.info(paramsSummaryLog(workflow))
 
-	def dbs = DATABASES(params.db, [Db.CHECKM2, Db.ORG_DB, Db.AMRFINDERPLUS].toSet())
+	def checkm2_db = DB_CHECKM2(params.db?.checkm2 ?: defaultDb('checkm2'))
+	def org_db = DB_ORGFINDER(params.db?.org_db ?: defaultDb('org_db'))
+	def amrfinder_db = DB_AMRFINDER(params.db?.amrfinderplus ?: defaultDb('amrfinderplus'))
 	def archive_ch = channel.empty()
 	if (params.archive) {
-		def folder = DB_FOLDER(dbs.checkm2, dbs.org_db, dbs.amrfinderplus)
-		archive_ch = channel.empty().mix(TAR(folder.map({ d -> record(dir: d, archive_name: "${params.archive}.tar.gz") })))
+		archive_ch = TAR(
+			channel.empty()
+				.mix(checkm2_db)
+				.mix(org_db)
+				.mix(amrfinder_db)
+				.map({ d -> record(dir: d.dir, archive_name: "${d.name}.tar.gz") })
+		)
 	}
 
 	publish:
-	db = dbs.built
+	db = channel.empty().mix(checkm2_db).mix(org_db).mix(amrfinder_db).filter({ d -> d.built })    // the databases built by this run
 	archive = archive_ch
 }
 
 output {
 	db: Channel<Record> {
 		mode "copy"
-		path { r -> r.dir >> "db/${r.name}" }    // the default databases folder of the pipelines (--db.basedir=results/db)
+		path { r -> r.dir >> "db/${r.name}" }    // the default location of the databases of the pipelines (results/db/<name>)
 	}
 	archive: Channel<Path> {
 		mode "copy"
-		path { x -> x >> "${x.name}" }
+		path { x -> x >> "db/${x.name}" }    // db/<name>.tar.gz: to give as --db.<name> to the pipelines (path or URL)
 	}
 }

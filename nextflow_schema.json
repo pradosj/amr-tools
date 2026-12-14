@@ -6,27 +6,22 @@
 		"db": {
 			"title": "Databases",
 			"type": "object",
-			"description": "Databases folder of the pipelines: a database missing from it is built (and saved to <output dir>/db). The folder can also be given as a tar archive of it (path or URL), that must hold all the needed databases.",
+			"description": "Databases of the tools: each one a folder, used when it exists and built otherwise, or a tar archive of it. With the defaults (results/db/<name>) and the default output folder, the databases built by a run are found by the next ones.",
 			"properties": {
-				"basedir": {
-					"type": "string",
-					"default": "results/db",
-					"description": "Databases folder, as built by wf/db or the db/ folder of a previous run, or tar archive of it (path or URL)"
-				},
 				"checkm2": {
 					"type": "string",
-					"default": "checkm2",
-					"description": "CheckM2 database, relative to basedir"
+					"default": "results/db/checkm2",
+					"description": "CheckM2 database (GENOME_QC): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz, .tar.bz2, .tar.xz; path or URL), e.g. db/checkm2.tar.gz of wf/db"
 				},
 				"org_db": {
 					"type": "string",
-					"default": "org_db",
-					"description": "orgfinder database, relative to basedir"
+					"default": "results/db/org_db",
+					"description": "orgfinder database: reference genomes from NCBI and their taxonomy (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz, .tar.bz2, .tar.xz; path or URL), e.g. db/org_db.tar.gz of wf/db"
 				},
 				"amrfinderplus": {
 					"type": "string",
-					"default": "amrfinderplus",
-					"description": "AMRFinderPlus database, relative to basedir"
+					"default": "results/db/amrfinderplus",
+					"description": "AMRFinderPlus database (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz, .tar.bz2, .tar.xz; path or URL), e.g. db/amrfinderplus.tar.gz of wf/db"
 				}
 			}
 		},
