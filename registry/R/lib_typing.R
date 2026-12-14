@@ -7,15 +7,43 @@ library(Biostrings)
 # tables (the multitable) and report. Sourced after lib_io.R, lib_genome_amr.R (read_genome_amr()) and lib_reads_amr.R
 # (read_reads_amr()).
 
-#' AMR results of all the assemblies and reads samples
+#' Empty table of the merged AMR results
 #'
-#' @param assemblies_rds RDS files saved from read_genome_amr().
-#' @param reads_rds RDS files saved from read_reads_amr().
-#' @return A list with the tibbles `samples` and `assemblies`.
-db_aggregate <- function(assemblies_rds, reads_rds) {
+#' @return A tibble without row, with the columns of read_genome_amr() then the ones of read_reads_amr().
+amr_merged_template <- function() {
+	read_genome_amr(character(0),character(0),character(0),character(0)) |>
+		left_join(read_reads_amr(character(0),character(0)),by="sample_id")
+}
+
+#' AMR results of a genome merged with the ones of the reads of its sample
+#'
+#' @param genome_rds RDS file saved from read_genome_amr() (one genome), NA for reads without genome.
+#' @param reads_rds RDS file saved from read_reads_amr() (the reads of the sample of the genome), NA when there are none.
+#' @return A tibble of one row: the columns of read_genome_amr() (genome_id NA for reads without genome, its list columns
+#'  NULL), then the ones of read_reads_amr() (NULL without reads).
+merge_amr <- function(genome_rds, reads_rds) {
+	r <- if (is.na(reads_rds)) read_reads_amr(character(0),character(0)) else readRDS(reads_rds)
+	g <- if (is.na(genome_rds)) tibble(genome_id = NA_character_, sample_id = r$sample_id) else readRDS(genome_rds)
+	bind_rows(amr_merged_template(),left_join(g,r,by="sample_id",na_matches="never"))
+}
+
+#' AMR results of all the genomes and reads samples
+#'
+#' @param amr_rds RDS files saved from merge_amr() (one per genome, and one per reads sample without genome).
+#' @return A list with the tibbles `samples` (one row per reads sample, the columns of read_reads_amr()) and `assemblies`
+#'  (one row per genome, the columns of read_genome_amr()).
+db_aggregate <- function(amr_rds) {
+	amr <- bind_rows(amr_merged_template(),map(amr_rds,readRDS))
+	reads_cols <- names(read_reads_amr(character(0),character(0)))
+	genome_cols <- names(read_genome_amr(character(0),character(0),character(0),character(0)))
 	list(
-		samples = bind_rows(read_reads_amr(character(0),character(0)),map(reads_rds,readRDS)),
-		assemblies = bind_rows(read_genome_amr(character(0),character(0),character(0),character(0)),map(assemblies_rds,readRDS))
+		samples = amr |>
+			filter(if_any(all_of(setdiff(reads_cols,"sample_id")),\(x) !map_lgl(x,is.null))) |>    # the samples with reads results
+			select(all_of(reads_cols)) |>
+			distinct(sample_id,.keep_all=TRUE),    # the reads of a sample are merged with each of its genomes
+		assemblies = amr |>
+			filter(!is.na(genome_id)) |>
+			select(all_of(genome_cols))
 	)
 }
 

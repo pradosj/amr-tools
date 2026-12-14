@@ -69,7 +69,7 @@ workflow AMR_ANNOT {
 	main:
 	def genome_ch = GENOME_AMR(opts, org_db, amrfinderplus_db, genomes)
 	def reads_ch = READS_AMR(opts, short_reads, long_reads)
-	def report_ch = AMR_REPORT(genome_ch.combined.map({ r -> r.rds }), reads_ch.combined.map({ r -> r.rds }))
+	def report_ch = AMR_REPORT(genome_ch.combined, reads_ch.combined)
 
 	emit:
 	genomes_amr: Channel<Record>    = genome_ch.combined    // records with fields meta, fasta, fai, dir, rds

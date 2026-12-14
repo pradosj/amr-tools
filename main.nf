@@ -265,7 +265,7 @@ workflow {
 	// report on all of them
 	def genome_amr_ch = GENOME_AMR(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), asm_rec.map({ r -> record(meta: genomeMeta(r.meta), fasta: r.path, gff: null, info: null) }))
 	def reads_amr_ch = READS_AMR(params.amr, sr_rec, lr_rec)
-	def amr_report_ch = AMR_REPORT(genome_amr_ch.combined.map({ r -> r.rds }), reads_amr_ch.combined.map({ r -> r.rds }))
+	def amr_report_ch = AMR_REPORT(genome_amr_ch.combined, reads_amr_ch.combined)
 
 	// The multitable of AMR_REPORT with the QC of the genomes of GENOME_QC
 	// (published without the QC columns when GENOME_QC gives no table)
