@@ -6,27 +6,29 @@
 - `org_db/`: orgfinder reference genomes, downloaded from NCBI (organism detection, `AMR_ANNOT`);
 - `amrfinderplus/`: AMRFinderPlus database (`AMR_ANNOT`).
 
-It also makes a tar archive of each database (`results/db/<name>.tar.gz`), that the pipelines take with `--db.<name>` as a
-path or an URL.
+The databases and a tar archive of each one are published in a folder named by the date of the run
+(`results/db/<date>/<name>/` and `results/db/<date>/<name>.tar.gz`): the folder to upload, whose URL is the `db.prefix`
+of `conf/db.config` (the pipelines read `<db.prefix><name>.tar.gz`).
 
 # Usage
 
 ```bash
-# build the databases in results/db (and their archives results/db/<name>.tar.gz), the default location of the databases of the pipelines
+# build the databases and their archives in results/db/<date>/
 nextflow run pradosj/amr-tools/wf/db
 
 # build them elsewhere, and use them
 nextflow run pradosj/amr-tools/wf/db -output-dir /data/amr-tools
 nextflow run pradosj/amr-tools --db.checkm2=/data/amr-tools/db/checkm2 --db.org_db=/data/amr-tools/db/org_db --db.amrfinderplus=/data/amr-tools/db/amrfinderplus --reads.ont='ont/*.fastq.gz'
-nextflow run pradosj/amr-tools --db.org_db=/data/amr-tools/db/org_db.tar.gz --reads.ont='ont/*.fastq.gz'
+nextflow run pradosj/amr-tools --db.prefix=/data/amr-tools/db/2026-12-14/ --reads.ont='ont/*.fastq.gz'
 ```
 
 Options:
-- `--db.checkm2`, `--db.org_db`, `--db.amrfinderplus` (default `results/db/<name>`): the databases, as in the other
-  pipelines. Only the missing folders are built, and they are published to `<output dir>/db/<name>`: with the
-  defaults and the default `-output-dir`, they are built in place.
-- `--archive` (default `true`): a tar archive of each database, `db/<name>.tar.gz`; `--archive=false` for no archive.
-  To update a database, delete its folder and run the pipeline again.
+- `--db.prefix`, `--db.checkm2`, `--db.org_db`, `--db.amrfinderplus`: the databases to archive, each one read from
+  `<db.prefix><db.name>` (default prefix `results/db/<date>/`, the folder of the day, and names `checkm2`, `org_db`,
+  `amrfinderplus`, set in `nextflow.config`), a folder or a tar archive (path or URL); `--db.prefix=` (empty) to give
+  full paths. Only the missing folders are built, and published to `<output dir>/db/<date>/<name>`: run again the same
+  day, the pipeline reuses them; another day, it builds new ones.
+- `--archive` (default `true`): a tar archive of each database, `db/<date>/<name>.tar.gz`; `--archive=false` for no archive.
 
 # Test the pipeline
 

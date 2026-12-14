@@ -79,8 +79,8 @@ tar archive (`.tar`, `.tar.gz`, `.tgz`); with `--db.prefix=` (empty), the names 
 the tools used are read or built. A database built by a run is saved to `<output dir>/db/<name>`.
 
 ```bash
-# build all the databases (results/db/<name>/), with a tar archive of each one (results/db/<name>.tar.gz): to upload in a
-# new folder, and give as db.prefix in conf/db.config to freeze them
+# build all the databases, with a tar archive of each one, in a folder named by the date of the run
+# (results/db/<date>/<name>/ and <name>.tar.gz): to upload, its URL given as db.prefix in conf/db.config to freeze them
 nextflow run pradosj/amr-tools/wf/db
 
 # use other frozen archives, or another archive of the same folder

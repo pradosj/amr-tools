@@ -5,19 +5,20 @@ include { TAR                  } from './modules/io/tar/tar.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
-// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
-// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
-// defaults (results/db/<name>).
+// The databases to archive (params.db, the names set in nextflow.config): each one read from <prefix><name>, a folder (used
+// when it exists, built otherwise) or a tar archive of its content (path or URL); by default the folders of the day,
+// results/db/<date>/<name> (reused when the pipeline is run again the same day, built otherwise)
 record DbParams {
-	checkm2: String?          // CheckM2 database (default: results/db/checkm2)
-	org_db: String?           // orgfinder database (default: results/db/org_db)
-	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+	prefix: String?           // added before each database (default: results/db/<date>/, the folder of the day)
+	checkm2: String?          // CheckM2 database (default: checkm2)
+	org_db: String?           // orgfinder database (default: org_db)
+	amrfinderplus: String?    // AMRFinderPlus database (default: amrfinderplus)
 }
 
-// Build the databases of the pipelines in the db/ output folder (checkm2/, org_db/, amrfinderplus/), and a tar archive of each
-// one (db/<name>.tar.gz)
+// Build the databases of the pipelines and a tar archive of each one, in a folder named by the date of the run (the start
+// date of the workflow): db/<date>/<name>/ and db/<date>/<name>.tar.gz
 params {
-	db: DbParams = record(checkm2: 'results/db/checkm2', org_db: 'results/db/org_db', amrfinderplus: 'results/db/amrfinderplus')    // the databases: only the missing folders are built
+	db: DbParams    // the databases (set in nextflow.config: <db.prefix><db.name>, the prefix default being the folder of the day)
 	archive: Boolean = true    // a tar archive of each database
 }
 
@@ -26,9 +27,11 @@ workflow {
 	validateParameters()
 	log.info(paramsSummaryLog(workflow))
 
-	def checkm2_db = DB_CHECKM2(params.db?.checkm2 ?: 'results/db/checkm2')
-	def org_db = DB_ORGFINDER(params.db?.org_db ?: 'results/db/org_db')
-	def amrfinder_db = DB_AMRFINDER(params.db?.amrfinderplus ?: 'results/db/amrfinderplus')
+	// the prefix of the databases: by default the folder of the day (the same as in the output block)
+	def prefix = params.db?.prefix != null ? params.db.prefix : "results/db/${workflow.start.toLocalDate()}/"    // '' (--db.prefix=): no prefix
+	def checkm2_db = DB_CHECKM2("${prefix}${params.db?.checkm2}")
+	def org_db = DB_ORGFINDER("${prefix}${params.db?.org_db}")
+	def amrfinder_db = DB_AMRFINDER("${prefix}${params.db?.amrfinderplus}")
 	def archive_ch = channel.empty()
 	if (params.archive) {
 		archive_ch = TAR(
@@ -48,10 +51,10 @@ workflow {
 output {
 	db: Channel<Record> {
 		mode "copy"
-		path { r -> r.dir >> "db/${r.name}" }    // the default location of the databases of the pipelines (results/db/<name>)
+		path { r -> r.dir >> "db/${workflow.start.toLocalDate()}/${r.name}" }    // db/<date>/<name>: the databases built by this run
 	}
 	archive: Channel<Path> {
 		mode "copy"
-		path { x -> x >> "db/${x.name}" }    // db/<name>.tar.gz: to give as --db.<name> to the pipelines (path or URL)
+		path { x -> x >> "db/${workflow.start.toLocalDate()}/${x.name}" }    // db/<date>/<name>.tar.gz: the folder to upload, its URL to give as db.prefix (conf/db.config)
 	}
 }

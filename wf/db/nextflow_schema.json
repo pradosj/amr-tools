@@ -5,29 +5,33 @@
 		"db": {
 			"title": "Databases",
 			"type": "object",
-			"description": "Databases of the tools: each one a folder, used when it exists and built otherwise, or a tar archive of it. With the defaults (results/db/<name>) and the default output folder, the databases built by a run are found by the next ones.",
+			"description": "Databases to archive, each one read from <db.prefix><db.name>: a folder, used when it exists and built otherwise, or a tar archive of it. By default the folders of the day, results/db/<date>/<name>, reused when the pipeline is run again the same day.",
 			"properties": {
+				"prefix": {
+					"type": "string",
+					"description": "Added before each database: by default results/db/<date>/, the folder of the day; an empty value (--db.prefix=) to give full paths or URLs"
+				},
 				"checkm2": {
 					"type": "string",
-					"default": "results/db/checkm2",
-					"description": "CheckM2 database (GENOME_QC): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz; path or URL), e.g. db/checkm2.tar.gz of wf/db"
+					"default": "checkm2",
+					"description": "CheckM2 database (GENOME_QC), added to db.prefix: a folder (built when missing, and published to <output dir>/db/<date>/checkm2) or a tar archive of its content (.tar, .tar.gz, .tgz)"
 				},
 				"org_db": {
 					"type": "string",
-					"default": "results/db/org_db",
-					"description": "orgfinder database: reference genomes from NCBI and their taxonomy (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz; path or URL), e.g. db/org_db.tar.gz of wf/db"
+					"default": "org_db",
+					"description": "orgfinder database: reference genomes from NCBI and their taxonomy (AMR_ANNOT), added to db.prefix: a folder (built when missing, and published to <output dir>/db/<date>/org_db) or a tar archive of its content (.tar, .tar.gz, .tgz)"
 				},
 				"amrfinderplus": {
 					"type": "string",
-					"default": "results/db/amrfinderplus",
-					"description": "AMRFinderPlus database (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz; path or URL), e.g. db/amrfinderplus.tar.gz of wf/db"
+					"default": "amrfinderplus",
+					"description": "AMRFinderPlus database (AMR_ANNOT), added to db.prefix: a folder (built when missing, and published to <output dir>/db/<date>/amrfinderplus) or a tar archive of its content (.tar, .tar.gz, .tgz)"
 				}
 			}
 		},
 		"archive": {
 			"type": "boolean",
 			"default": true,
-			"description": "Make a tar archive of each database (db/<name>.tar.gz), to give as --db.<name> to the pipelines (path or URL)"
+			"description": "Make a tar archive of each database (db/<date>/<name>.tar.gz, date of the run): the folder to upload, its URL to give as db.prefix to the pipelines"
 		}
 	}
 }
