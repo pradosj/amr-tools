@@ -157,13 +157,13 @@ workflow {
 	def sr_rec = COPY_SHORT_READS(
 		samples
 			.filter({ s -> s.reads_short_1 })
-			.map({ s -> record(meta: record(id: s.id), file1: s.reads_short_1, file2: s.reads_short_2) })
-	).map({ r -> record(meta: r.meta, read1: r.file1, read2: r.file2) })
+			.map({ s -> record(meta: record(id: s.id), path: s.reads_short_1, path2: s.reads_short_2) })
+	).map({ r -> record(meta: r.meta, read1: r.path, read2: r.path2) })
 	def lr_rec = COPY_LONG_READS(
 		samples
 			.filter({ s -> s.reads_long })
-			.map({ s -> record(meta: record(id: s.id), file1: s.reads_long, file2: null) })
-	).map({ r -> record(meta: r.meta, reads: r.file1) })
+			.map({ s -> record(meta: record(id: s.id), path: s.reads_long) })
+	).map({ r -> record(meta: r.meta, reads: r.path) })
 
 	// Filter reads
 	if (!params.no_reads_filter) {
@@ -203,8 +203,8 @@ workflow {
 	def given_asm_ch = COPY_ASSEMBLY_FASTA(
 		samples
 			.filter({ s -> s.genome_fasta })
-			.map({ s -> record(meta: record(id: s.id), file1: s.genome_fasta, file2: null) })
-	).map({ r -> record(meta: r.meta, fasta: r.file1) })
+			.map({ s -> record(meta: record(id: s.id), path: s.genome_fasta) })
+	).map({ r -> record(meta: r.meta, fasta: r.path) })
 
 	// The FASTA of the given genomes (path) with the info folder given for them (info, null when not given), identified by a
 	// meta record holding both id (sample id) and assembler_name ('none')

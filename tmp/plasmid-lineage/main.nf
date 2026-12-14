@@ -44,8 +44,8 @@ workflow {
 
 	// the plasmids: one per FASTA file, named by its sample id (gzipped files are decompressed), copied in the work
 	// directory (to be published when they are not rotated)
-	def plasmids: Channel<Genome> = COPY_FASTA(INPUT_SAMPLES(null, null, record(fasta: params.fasta, info: null)).genomes.map({ r -> record(meta: record(id: r.meta.id), file1: r.path, file2: null) }))
-		.map({ r -> record(meta: r.meta, fasta: r.file1) })
+	def plasmids: Channel<Genome> = COPY_FASTA(INPUT_SAMPLES(null, null, record(fasta: params.fasta, info: null)).genomes.map({ r -> record(meta: record(id: r.meta.id), path: r.path) }))
+		.map({ r -> record(meta: r.meta, fasta: r.path) })
 	// Rotate each plasmid to start on the longest region shared by most of them, on the strand of this region (unless
 	// --no_rotation)
 	def lineage_input_ch = plasmids
