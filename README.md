@@ -130,7 +130,7 @@ The output folder `results` has the following organization:
 # Standalone pipelines
 
 Each step of `amr-tools`, and a few other tools, can be run on its own from the `wf/` folder,
-e.g. `nextflow run pradosj/amr-tools/wf/amr-annot --genomes.fasta='genomes/*.fasta'`.
+e.g. `nextflow run pradosj/amr-tools/wf/amr/annot --genomes.fasta='genomes/*.fasta'`.
 
 | Pipeline | Description |
 |:--|:--|
@@ -138,7 +138,7 @@ e.g. `nextflow run pradosj/amr-tools/wf/amr-annot --genomes.fasta='genomes/*.fas
 | [`reads-filter`](wf/reads/filter) | Filtering and subsampling of the reads |
 | [`assemble`](wf/reads/assemble) | De novo assembly from ONT and/or Illumina reads |
 | [`genome-qc`](wf/genome/qc) | Quality control of assemblies (statistics, reads alignments, CheckM2) |
-| [`amr-annot`](wf/amr-annot) | AMR and plasmid annotation of assemblies and reads, with a multi-sample report |
+| [`amr/annot`](wf/amr/annot) | AMR and plasmid annotation of assemblies and reads, with a multi-sample report |
 | [`genome/orgfinder`](wf/genome/orgfinder) | Organism detection of assemblies with FastANI |
 | [`asm-compare`](wf/genome/compare) | Comparison of assemblies with a reference assembly |
 | [`genome-rotate`](wf/genome/rotate) | Rotation of the sequences of genomes to start at their best hit on a reference dataset |

@@ -1,6 +1,6 @@
 nextflow.enable.types = true
 
-include { AMR_ANNOT; AmrParams; Genome } from './workflows/amr-annot/main.nf'
+include { AMR_ANNOT; AmrParams; Genome } from './workflows/annot/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './subworkflows/input/main.nf'
 include { DB_ORGFINDER; DB_AMRFINDER} from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
