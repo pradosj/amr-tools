@@ -13,7 +13,7 @@ record ReadsToolParams {
 	args: String?
 }
 
-// Options of AMR_ANNOT_READS (the reads part of params.amr)
+// Options of READS_AMR (the reads part of params.amr)
 record AmrReadsParams {
 	plasmidfinder: ReadsToolParams?
 	resfinder: ReadsToolParams?
@@ -49,22 +49,22 @@ process AMR_COMBINE_READS {
 	stageAs(plasmidfinder_long, 'reads_amr/plasmidfinder_long')
 	stageAs(plasmidfinder_short, 'reads_amr/plasmidfinder_short')
 	output:
-	record(meta: meta, dir: file('reads_amr'), rds: file('reads_amr.rds'))
+	record(meta: meta, dir: file('reads_amr'), rds: file('amr.rds'))
 	script:
 	"""
 	#!/usr/bin/env Rscript
 	source("assets/lib_io.R")
 	source("assets/lib_typing.R")
-	read_reads_amr("reads_amr",'${meta.id}') |> saveRDS("reads_amr.rds")
+	read_reads_amr("reads_amr",'${meta.id}') |> saveRDS("amr.rds")
 	"""
 	stub:
 	"""
-	touch reads_amr.rds
+	touch amr.rds
 	"""
 }
 
 
-workflow AMR_ANNOT_READS {
+workflow READS_AMR {
 	take:
 	opts: AmrReadsParams
 	short_reads: Channel<ShortReads>

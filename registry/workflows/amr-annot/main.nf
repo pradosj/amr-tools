@@ -1,8 +1,10 @@
 nextflow.enable.types = true
 
-include { AMR_ANNOT_GENOME } from './subworkflows/amr_annot_genome'
-include { AMR_ANNOT_READS    } from './subworkflows/amr_annot_reads'
-include { RMD_RENDER         } from './modules/r/rmd/render'
+// The AMR annotation of genomes and reads samples, and its report: GENOME_AMR, READS_AMR and AMR_REPORT composed (main.nf calls
+// them apart, to merge their results with the other ones)
+include { GENOME_AMR } from './workflows/genome_amr/main.nf'
+include { READS_AMR  } from './workflows/reads_amr/main.nf'
+include { AMR_REPORT } from './workflows/amr_report/main.nf'
 
 
 // Options of a tool (params.amr.<tool>). Fields are nullable: modules fall back to their own defaults.
@@ -54,50 +56,6 @@ record LongReads {
 }
 
 
-// Aggregate the AMR results of all the assemblies and reads samples: summary tables, and an RDS file of the results (for the report)
-process AMR_MULTIQC {
-	container 'registry.gitlab.unige.ch/amr-genomics/rscript:v3'
-	label 'rscript'
-	memory 8.GB
-	cpus 2
-	time 30.m
-	input:
-	record(assemblies: List<Path>, reads: List<Path>)    // RDS files of COMBINE_ASSEMBLY_ANNOT and AMR_COMBINE_READS
-	stage:
-	stageAs(file("${moduleDir}/assets"), 'assets')    // the assets folder of the workflow
-	stageAs(assemblies, 'assemblies/amr*.rds')
-	stageAs(reads, 'reads/amr*.rds')
-	output:
-	record(
-		rds: file('amr_multiqc.rds'),
-		tables_rds: file('multitable.rds'),    // the tables of amr_tables() (the sheets of multitable.xlsx)
-		xlsx: file('multitable.xlsx'),
-		assemblies_tsv: file('multitable_assemblies.tsv'),
-		contigs_tsv: file('multitable_contigs.tsv'),
-		resistances_tsv: file('multitable_resistances.tsv'),
-		plasmidfinder_hits_tsv: file('multitable_plasmidfinder_hits.tsv')
-	)
-	script:
-	"""
-	#!/usr/bin/env Rscript
-	source("assets/lib_io.R")
-	source("assets/lib_typing.R")
-	db <- db_aggregate(Sys.glob("assemblies/amr*.rds"),Sys.glob("reads/amr*.rds"))
-	saveRDS(db,"amr_multiqc.rds")
-	tbl <- amr_tables(db)
-	saveRDS(tbl,"multitable.rds")
-	openxlsx::write.xlsx(tbl,file="multitable.xlsx")
-	readr::write_tsv(tbl\$assemblies,file="multitable_assemblies.tsv")
-	readr::write_tsv(tbl\$contigs,file="multitable_contigs.tsv")
-	readr::write_tsv(tbl\$resistances,file="multitable_resistances.tsv")
-	readr::write_tsv(tbl\$plasmidfinder_hits,file="multitable_plasmidfinder_hits.tsv")
-	"""
-	stub:
-	"""
-	touch amr_multiqc.rds multitable.rds multitable.xlsx multitable_assemblies.tsv multitable_contigs.tsv multitable_resistances.tsv multitable_plasmidfinder_hits.tsv
-	"""
-}
-
 
 workflow AMR_ANNOT {
 	take:
@@ -109,28 +67,12 @@ workflow AMR_ANNOT {
 	long_reads: Channel<LongReads>      // meta: record(id)
 
 	main:
-	def libs = [file("${moduleDir}/assets/lib_io.R"), file("${moduleDir}/assets/lib_typing.R")]    // sourced by the report template
-	def asm = AMR_ANNOT_GENOME(opts, org_db, amrfinderplus_db, genomes)
-	def rds = AMR_ANNOT_READS(opts, short_reads, long_reads)
-
-	// Aggregate the results of all the assemblies and reads samples (no table without results)
-	def multiqc_ch = AMR_MULTIQC(
-		asm.combined.map({ r -> record(assembly: true, rds: r.rds) })
-			.mix(rds.combined.map({ r -> record(assembly: false, rds: r.rds) }))
-			.collect()
-			.flatMap({ rs -> rs.isEmpty() ? [] : [record(
-				assemblies: rs.findAll({ r -> r.assembly }).collect({ r -> r.rds as Path }).toSorted(),
-				reads: rs.findAll({ r -> !r.assembly }).collect({ r -> r.rds as Path }).toSorted()
-			)] })
-	)
-	def html_ch = RMD_RENDER(multiqc_ch.map({ r -> record(
-		template: file("${moduleDir}/assets/multireport.Rmd"),
-		inputs: [r.rds] + libs,
-		render_params: "db_rds='${r.rds.name}'"
-	) }))
+	def genome_ch = GENOME_AMR(opts, org_db, amrfinderplus_db, genomes)
+	def reads_ch = READS_AMR(opts, short_reads, long_reads)
+	def report_ch = AMR_REPORT(genome_ch.combined.map({ r -> r.rds }), reads_ch.combined.map({ r -> r.rds }))
 
 	emit:
-	genomes_amr: Channel<Record>    = asm.combined                                       // records with fields meta, fasta, fai, dir, rds
-	reads_amr: Channel<Record>      = rds.combined                                       // records with fields meta, dir, rds
-	multiqc: Channel<Record>        = multiqc_ch.combine(html_ch).map({ t, h -> t + record(html: h) })    // records with fields rds, tables_rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
+	genomes_amr: Channel<Record>    = genome_ch.combined    // records with fields meta, fasta, fai, dir, rds
+	reads_amr: Channel<Record>      = reads_ch.combined     // records with fields meta, dir, rds
+	multiqc: Channel<Record>        = report_ch             // records with fields rds, tables_rds, html, xlsx, assemblies_tsv, contigs_tsv, resistances_tsv, plasmidfinder_hits_tsv
 }

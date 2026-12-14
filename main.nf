@@ -4,7 +4,10 @@ include { READS_FILTER; ReadsFilterParams             } from './registry/workflo
 include { READS_QC as FILTERED_READS_QC               } from './registry/workflows/reads/qc/main.nf'
 include { READS_ASSEMBLE; AssemblerParams } from './registry/workflows/reads/assemble/main.nf'
 include { GENOME_QC; GenomeQcParams; GenomeQcInput } from './registry/workflows/genome/qc/main.nf'
-include { AMR_ANNOT; AmrParams                        } from './registry/workflows/amr-annot/main.nf'
+include { AmrParams                                   } from './registry/workflows/amr-annot/main.nf'
+include { GENOME_AMR                                  } from './registry/workflows/genome/amr/main.nf'
+include { READS_AMR                                   } from './registry/workflows/reads/amr/main.nf'
+include { AMR_REPORT                                  } from './registry/workflows/amr-report/main.nf'
 include { DB_CHECKM2; DB_ORGFINDER; DB_AMRFINDER} from './registry/subworkflows/db/main.nf'
 include { INPUT_SAMPLES; ReadsParams; GenomesParams } from './registry/subworkflows/input/main.nf'
 include { IDENTITY as COPY_ASSEMBLY_FASTA             } from './registry/modules/io/identity'
@@ -58,17 +61,17 @@ record GenomeFiles {
 	info: Path?
 }
 
-// The meta of a genome given to the workflows of genome/* and to AMR_ANNOT, from the meta of this pipeline (id: sample id,
+// The meta of a genome given to the workflows of genome/* and to GENOME_AMR, from the meta of this pipeline (id: sample id,
 // assembler_name), as they do not know the assembler name: id, the genome id <sample id>__<assembler name>, and sample_id
 def genomeMeta(meta: Record) -> Record {
 	return record(id: (meta.id as String) + '__' + (meta.assembler_name as String), sample_id: meta.id as String)    // String concatenation: a GString would not be equal to a String in the joins
 }
 
-// The multitable of AMR_ANNOT (multitable.rds: tables assemblies, contigs, resistances, plasmidfinder_hits) with the QC of
+// The multitable of AMR_REPORT (multitable.rds: tables assemblies, contigs, resistances, plasmidfinder_hits) with the QC of
 // the genomes of GENOME_QC (multiqc.rds: tables assemblies and contigs) joined to it: the assemblies get the QC columns
-// (assembly.*, short_reads.*, long_reads.*, without the statistics already given by AMR_ANNOT: number of contigs, total
+// (assembly.*, short_reads.*, long_reads.*, without the statistics already given by AMR_REPORT: number of contigs, total
 // length, N50, GC), the contigs their mean read depths and the topology given by the assembler (before the one of the FASTA
-// headers). Without QC (qc null), the multitable of AMR_ANNOT as is.
+// headers). Without QC (qc null), the multitable of AMR_REPORT as is.
 process MULTITABLE_QC {
 	container "registry.gitlab.unige.ch/amr-genomics/rscript:v3"
 	label 'rscript'
@@ -76,7 +79,7 @@ process MULTITABLE_QC {
 	cpus 2
 	time 30.m
 	input:
-	record(amr: Path, qc: Path?)    // the multitable.rds of AMR_ANNOT, the multiqc.rds of GENOME_QC (null without QC)
+	record(amr: Path, qc: Path?)    // the multitable.rds of AMR_REPORT, the multiqc.rds of GENOME_QC (null without QC)
 	stage:
 	stageAs(amr, 'amr.rds')
 	stageAs(qc, 'qc.rds')
@@ -121,7 +124,7 @@ process MULTITABLE_QC {
 
 // The info folder of a genome, published as genomes/<id>__<assembler_name>.info: the files of its info folder (asm_info: of
 // the assembler, or given), then the ones of the info folder of GENOME_QC (qc_info: the same files plus qc.rds and qc.json),
-// and the AMR results of AMR_ANNOT (amr: amr.rds, the table of read_assemblies_amr()); each one null when missing (e.g. a
+// and the AMR results of GENOME_AMR (amr: amr.rds, the table of read_assemblies_amr()); each one null when missing (e.g. a
 // failed step), a later file replacing an earlier one of the same name
 process GENOME_INFO {
 	label 'local'
@@ -257,13 +260,17 @@ workflow {
 		)) })
 	)
 
-	// Finally run AMR annotations (the genomes with their genome meta: id, sample_id; the reads with meta.id the sample id)
-	def amr_annot_ch = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), asm_rec.map({ r -> record(meta: genomeMeta(r.meta), fasta: r.path) }), sr_rec, lr_rec)
+	// Finally the AMR annotations, apart: of the genomes (with their genome meta: id, sample_id) and of the reads (meta.id the
+	// sample id), each one giving an amr.rds (published in the info folder of the genome, and in reads/<id>.info), then their
+	// report on all of them
+	def genome_amr_ch = GENOME_AMR(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), asm_rec.map({ r -> record(meta: genomeMeta(r.meta), fasta: r.path, gff: null, info: null) }))
+	def reads_amr_ch = READS_AMR(params.amr, sr_rec, lr_rec)
+	def amr_report_ch = AMR_REPORT(genome_amr_ch.combined.map({ r -> r.rds }), reads_amr_ch.combined.map({ r -> r.rds }))
 
-	// The multitable of AMR_ANNOT with the QC of the genomes of GENOME_QC
+	// The multitable of AMR_REPORT with the QC of the genomes of GENOME_QC
 	// (published without the QC columns when GENOME_QC gives no table)
 	def multitable_ch = MULTITABLE_QC(
-		amr_annot_ch.multiqc.map({ r -> record(kind: 'amr', path: r.tables_rds) })
+		amr_report_ch.map({ r -> record(kind: 'amr', path: r.tables_rds) })
 			.mix(asm_qc_ch.multiqc.map({ r -> record(kind: 'qc', path: r.rds) }))
 			.collect()
 			.flatMap({ rs ->
@@ -275,8 +282,8 @@ workflow {
 	// The info folder of each genome: the one of its assembler (or given), with the QC and AMR results (amr.rds)
 	def info_ch = GENOME_INFO(
 		asm_rec.map({ r -> record(meta: genomeMeta(r.meta), genome_meta: r.meta, asm_info: r.info) })
-			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)    // GENOME_QC, AMR_ANNOT: the genome meta
-			.join(amr_annot_ch.genomes_amr.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
+			.join(asm_qc_ch.assembly_qc.map({ r -> record(meta: r.meta, qc_info: r.info) }), by: 'meta', remainder: true)    // GENOME_QC, GENOME_AMR: the genome meta
+			.join(genome_amr_ch.combined.map({ r -> record(meta: r.meta, amr: r.rds) }), by: 'meta', remainder: true)
 			.filter({ r -> r.genome_meta != null })
 			.map({ r -> record(meta: r.genome_meta, asm_info: r.asm_info, qc_info: r.qc_info, amr: r.amr) })
 	)
@@ -292,9 +299,10 @@ workflow {
 	genomes       = asm_rec
 	genomes_info  = info_ch
 
-	amr_genomes   = amr_annot_ch.genomes_amr
-	amr_reads     = amr_annot_ch.reads_amr
-	amr_multiqc   = amr_annot_ch.multiqc
+	amr_genomes   = genome_amr_ch.combined
+	genomes_fai   = genome_amr_ch.combined    // the fai of SAMTOOLS_FAIDX (GENOME_AMR), also next to the FASTA of genomes/
+	amr_reads     = reads_amr_ch.combined
+	amr_multiqc   = amr_report_ch
 	multitable    = multitable_ch
 }
 
@@ -334,6 +342,10 @@ output {
 		mode "copy"
 		path { r -> r.info >> "genomes/${r.meta.id}__${r.meta.assembler_name}.info" }    // info folder of the genome: assembler.json, topology.json (when given or assembled), qc.rds, qc.json, amr.rds
 	}
+	genomes_fai: Channel<Record> {    // a separate output: a file published twice by the same output only goes to one path
+		mode "copy"
+		path { r -> r.fai >> "genomes/${r.meta.id}.fasta.fai" }    // meta.id: the genome id, <id>__<assembler_name>, the name of the FASTA
+	}
 	amr_genomes: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
 		path { r ->
@@ -344,7 +356,10 @@ output {
 	}
 	amr_reads: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
-		path { r -> r.dir >> "amr/reads/${r.meta.id}.reads_amr" }    // results of the AMR tools on the reads of the sample
+		path { r ->
+			r.dir >> "amr/reads/${r.meta.id}.reads_amr"    // results of the AMR tools on the reads of the sample
+			r.rds >> "reads/${r.meta.id}.info/amr.rds"     // the AMR results of the reads of the sample (read_reads_amr())
+		}
 	}
 	amr_multiqc: Channel<Record> {
 		path { r ->
@@ -352,7 +367,7 @@ output {
 			r.rds >> "reports/amr_multiqc.rds"    // AMR results of all the assemblies and samples, as read by lib_typing.R
 		}
 	}
-	multitable: Channel<Record> {    // the multitable of AMR_ANNOT with the QC of the genomes
+	multitable: Channel<Record> {    // the multitable of AMR_REPORT with the QC of the genomes
 		path { r ->
 			r.xlsx >> "reports/multitable.xlsx"
 			r.assemblies_tsv >> "reports/multitable_genomes.tsv"

@@ -68,11 +68,15 @@ output {
 			r.fasta >> "amr/genomes/${r.meta.id}.fasta"
 			r.fai >> "amr/genomes/${r.meta.id}.fasta.fai"
 			r.dir >> "amr/genomes/${r.meta.id}.amr"    // results of the AMR tools on the assembly
+			r.rds >> "genomes/${r.meta.id}.info/amr.rds"    // the AMR results of the genome (read_assemblies_amr())
 		}
 	}
 	amr_reads: Channel<Record> {
 		mode "copy"    // the folder holds symlinks to the task outputs
-		path { r -> r.dir >> "amr/reads/${r.meta.id}.reads_amr" }    // results of the AMR tools on the reads of the sample
+		path { r ->
+			r.dir >> "amr/reads/${r.meta.id}.reads_amr"    // results of the AMR tools on the reads of the sample
+			r.rds >> "reads/${r.meta.id}.info/amr.rds"     // the AMR results of the reads of the sample (read_reads_amr())
+		}
 	}
 	amr_multiqc: Channel<Record> {
 		path { r ->
