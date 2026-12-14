@@ -146,3 +146,18 @@ e.g. `nextflow run pradosj/amr-tools/wf/amr-annot --genomes.fasta='genomes/*.fas
 | [`db`](wf/db) | Build the databases of the pipelines (CheckM2, orgfinder, AMRFinderPlus) and a tar archive of them |
 
 See the README of each pipeline for its options.
+
+
+
+# Upload a new version of the databases on gitlab package registry
+
+```bash
+nextflow run ./amr-tools/wf/db/main.nf
+
+TOKEN=glpat-XXXXX
+VERSION=2026-12-14
+curl --fail --header "PRIVATE-TOKEN:$TOKEN" --upload-file "results/db/$VERSION/amrfinderplus.tar.gz" "https://gitlab.unige.ch/api/v4/projects/16983/packages/generic/amr-tools-db/$VERSION/amrfinderplus.tar.gz"
+curl --fail --header "PRIVATE-TOKEN:$TOKEN" --upload-file "results/db/$VERSION/org_db.tar.gz" "https://gitlab.unige.ch/api/v4/projects/16983/packages/generic/amr-tools-db/$VERSION/org_db.tar.gz"
+curl --fail --header "PRIVATE-TOKEN:$TOKEN" --upload-file "results/db/$VERSION/checkm2.tar.gz" "https://gitlab.unige.ch/api/v4/projects/16983/packages/generic/amr-tools-db/$VERSION/checkm2.tar.gz"
+```
+
