@@ -6,17 +6,17 @@ include { DB_CHECKM2} from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
-// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
-// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
-// defaults (results/db/<name>).
+// The databases of the pipeline (params.db, set in conf/db.config): each one read from <prefix><name>, a folder (used when it
+// exists, built otherwise) or a tar archive of its content (path or URL); by default the frozen archives of wf/db
 record DbParams {
-	checkm2: String?          // CheckM2 database (default: results/db/checkm2)
+	prefix: String?           // added before each database (default: the base URL of the frozen archives, ending with /)
+	checkm2: String?          // CheckM2 database (default: checkm2.tar.gz)
 }
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and GENOME_QC options
 params {
 	input: Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from the patterns of the files
-	db: DbParams = record(checkm2: 'results/db/checkm2')    // CheckM2 database: a folder (built when missing), or a tar archive of it (path or URL)
+	db: DbParams    // the databases (set in conf/db.config: <db.prefix><db.name>)
 	genomes: GenomesParams = record(fasta: null, info: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
 	genome_qc: GenomeQcParams = record(checkm2: record(skip: false, args: ''))
@@ -49,7 +49,7 @@ workflow {
 			info: r.asm.info
 		) })
 
-	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: 'results/db/checkm2')
+	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : "${params.db?.prefix ?: ''}${params.db?.checkm2}")
 	def qc = GENOME_QC(
 		qc_input,
 		checkm2_db.map({ d -> record(checkm2: record(

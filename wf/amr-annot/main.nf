@@ -6,18 +6,18 @@ include { DB_ORGFINDER; DB_AMRFINDER} from './subworkflows/db/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
-// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
-// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
-// defaults (results/db/<name>).
+// The databases of the pipeline (params.db, set in conf/db.config): each one read from <prefix><name>, a folder (used when it
+// exists, built otherwise) or a tar archive of its content (path or URL); by default the frozen archives of wf/db
 record DbParams {
-	org_db: String?           // orgfinder database (default: results/db/org_db)
-	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+	prefix: String?           // added before each database (default: the base URL of the frozen archives, ending with /)
+	org_db: String?           // orgfinder database (default: org_db.tar.gz)
+	amrfinderplus: String?    // AMRFinderPlus database (default: amrfinderplus.tar.gz)
 }
 
 // Input genomes and reads given as glob patterns (the sample id is taken from the file names), and AMR_ANNOT options
 params {
 	input: Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from the patterns of the files
-	db: DbParams = record(org_db: 'results/db/org_db', amrfinderplus: 'results/db/amrfinderplus')    // each database: a folder (built when missing), or a tar archive of it (path or URL)
+	db: DbParams    // the databases (set in conf/db.config: <db.prefix><db.name>)
 	genomes: GenomesParams = record(fasta: null)
 	reads: ReadsParams = record(ont: null, illumina: null)
 	amr: AmrParams = record(
@@ -43,8 +43,8 @@ workflow {
 	def reads = INPUT_SAMPLES(params.input, params.reads, params.genomes)
 	def genomes: Channel<Genome> = reads.genomes
 		.map({ r -> record(meta: record(id: r.meta.id, assembler_name: 'none'), fasta: r.path) })
-	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: 'results/db/org_db')
-	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: 'results/db/amrfinderplus')
+	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.org_db}")
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.amrfinderplus}")
 	def amr_annot = AMR_ANNOT(params.amr, org_db.map({ d -> d?.dir }), amrfinder_db.map({ d -> d?.dir }), genomes, reads.short_reads, reads.long_reads.map({ r -> record(meta: r.meta, reads: r.path) }))
 
 	publish:

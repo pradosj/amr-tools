@@ -6,12 +6,16 @@
 		"db": {
 			"title": "Databases",
 			"type": "object",
-			"description": "Databases of the tools: each one a folder, used when it exists and built otherwise, or a tar archive of it. With the defaults (results/db/<name>) and the default output folder, the databases built by a run are found by the next ones.",
+			"description": "Databases of the tools, each one read from <db.prefix><db.name> (defaults set in conf/db.config: the frozen archives of wf/db): a folder (used when it exists, built otherwise) or a tar archive (path or URL).",
 			"properties": {
+				"prefix": {
+					"type": "string",
+					"description": "Added before each database: by default the base URL of the frozen archives built by wf/db (ending with /, set in conf/db.config); an empty value (--db.prefix=) to give full paths or URLs"
+				},
 				"amrfinderplus": {
 					"type": "string",
-					"default": "results/db/amrfinderplus",
-					"description": "AMRFinderPlus database (AMR_ANNOT): a folder (built when missing, and published to <output dir>/db/<name>), or a tar archive of its content (.tar, .tar.gz, .tgz; path or URL), e.g. db/amrfinderplus.tar.gz of wf/db"
+					"default": "amrfinderplus.tar.gz",
+					"description": "AMRFinderPlus database (AMR_ANNOT), added to db.prefix: by default the frozen archive amrfinderplus.tar.gz; a folder (built when missing, and published to <output dir>/db/amrfinderplus) or a tar archive of its content (.tar, .tar.gz, .tgz)"
 				}
 			}
 		},

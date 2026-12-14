@@ -16,18 +16,18 @@ include { IDENTITY as COPY_LONG_READS                 } from './registry/modules
 // ------------------------------------------------------------------
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
-// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
-// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
-// defaults (results/db/<name>).
+// The databases of the pipeline (params.db, set in conf/db.config): each one read from <prefix><name>, a folder (used when it
+// exists, built otherwise) or a tar archive of its content (path or URL); by default the frozen archives of wf/db
 record DbParams {
-	checkm2: String?          // CheckM2 database (default: results/db/checkm2)
-	org_db: String?           // orgfinder database (default: results/db/org_db)
-	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+	prefix: String?           // added before each database (default: the base URL of the frozen archives, ending with /)
+	checkm2: String?          // CheckM2 database (default: checkm2.tar.gz)
+	org_db: String?           // orgfinder database (default: org_db.tar.gz)
+	amrfinderplus: String?    // AMRFinderPlus database (default: amrfinderplus.tar.gz)
 }
 
 params {
 	verbose: Boolean = false
-	db:      DbParams = record(checkm2: 'results/db/checkm2', org_db: 'results/db/org_db', amrfinderplus: 'results/db/amrfinderplus')    // each database: a folder (built when missing), or a tar archive of it (path or URL)
+	db:      DbParams    // the databases (set in conf/db.config: <db.prefix><db.name>)
 	input:   Path? = null    // samplesheet (CSV, TSV, JSON or YAML), else the samples are found from --reads and --genomes
 	reads:   ReadsParams = record(ont: null, illumina: null)
 	genomes: GenomesParams = record(fasta: null, info: null)
@@ -233,9 +233,9 @@ workflow {
 	def asm_qc_input = given_qc_input.mix(assemblies)
 
 	// Databases (only the ones of the tools used): the folders or archives of --db, built when missing
-	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : params.db?.checkm2 ?: 'results/db/checkm2')
-	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : params.db?.org_db ?: 'results/db/org_db')
-	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: 'results/db/amrfinderplus')
+	def checkm2_db = DB_CHECKM2(params.genome_qc?.checkm2?.skip || params.genome_qc?.checkm2?.db ? null : "${params.db?.prefix ?: ''}${params.db?.checkm2}")
+	def org_db = DB_ORGFINDER(params.amr?.orgfinder?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.org_db}")
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.amrfinderplus}")
 
 	// Compute assemblies QC stats
 	def asm_qc_ch = GENOME_QC(

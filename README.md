@@ -62,7 +62,7 @@ Main options:
  - `--no_reads_filter`: assemble the given reads, without filtering them
  - `--no_reads_qc`: skip the reads QC report
  - `--amr.<tool>.skip` and `--amr.<tool>.args`: disable or configure an AMR annotation tool
- - `--db.checkm2`, `--db.org_db`, `--db.amrfinderplus`: the databases (default `results/db/<name>`, built when missing), each a folder or an archive, see [Databases](#databases)
+ - `--db.prefix`, `--db.checkm2`, `--db.org_db`, `--db.amrfinderplus`: the databases, each one read from `<db.prefix><db.name>` (default: the frozen archives), see [Databases](#databases)
  - `--verbose`: also publish the assembler output folders
 
 See `nextflow_schema.json` for all the options.
@@ -70,27 +70,33 @@ See `nextflow_schema.json` for all the options.
 ## Databases
 
 The pipeline uses three databases: CheckM2, the orgfinder reference genomes (built from NCBI, the longest) and AMRFinderPlus.
-Each one is given by its own option, `--db.checkm2`, `--db.org_db` and `--db.amrfinderplus`: a folder, used when it
-exists and built otherwise, or a tar archive of its content (`.tar`, `.tar.gz`, `.tgz`), given as
-a path or an URL. Only the databases of the tools used are read or built. A database built by a run is saved to
-`<output dir>/db/<name>`: with the defaults (`results/db/checkm2`, `results/db/org_db`, `results/db/amrfinderplus`)
-the first run fills `results/db` and the next runs reuse it.
+Each one is read from `<db.prefix><db.name>`, the prefix being always added before its name: by default the frozen
+archives `checkm2.tar.gz`, `org_db.tar.gz` and `amrfinderplus.tar.gz` (`--db.checkm2`, `--db.org_db`,
+`--db.amrfinderplus`, set in the `nextflow.config` of each pipeline) under the base URL `--db.prefix` (set in
+`conf/db.config`, `registry/conf/db.config`, shared by the pipelines; ending with `/`). Each archive is downloaded and
+extracted by the run that needs it. A database can also be a folder, used when it exists and built otherwise, or another
+tar archive (`.tar`, `.tar.gz`, `.tgz`); with `--db.prefix=` (empty), the names are full paths or URLs. Only the databases of
+the tools used are read or built. A database built by a run is saved to `<output dir>/db/<name>`.
 
 ```bash
-# build all the databases once (results/db/<name>/), with a tar archive of each one (results/db/<name>.tar.gz)
+# build all the databases (results/db/<name>/), with a tar archive of each one (results/db/<name>.tar.gz): to upload in a
+# new folder, and give as db.prefix in conf/db.config to freeze them
 nextflow run pradosj/amr-tools/wf/db
 
-# use database folders, or tar archives of them given as paths or URLs
-nextflow run pradosj/amr-tools --db.checkm2=/data/db/checkm2 --db.org_db=/data/db/org_db --db.amrfinderplus=/data/db/amrfinderplus --reads.ont='ont/*.fastq.gz'
-nextflow run pradosj/amr-tools --db.org_db=https://example.org/org_db.tar.gz --reads.ont='ont/*.fastq.gz'
+# use other frozen archives, or another archive of the same folder
+nextflow run pradosj/amr-tools --db.prefix=https://example.org/amr-tools-db/2026-12/ --reads.ont='ont/*.fastq.gz'
+nextflow run pradosj/amr-tools --db.amrfinderplus=amrfinderplus_2027-01.tar.gz --reads.ont='ont/*.fastq.gz'
 
-# use another version of a database
-nextflow run pradosj/amr-tools --db.amrfinderplus=/data/db/amrfinderplus_2026-01 --reads.ont='ont/*.fastq.gz'
+# use local database folders (built when missing)
+nextflow run pradosj/amr-tools --db.prefix=/data/db/ --db.checkm2=checkm2 --db.org_db=org_db --db.amrfinderplus=amrfinderplus --reads.ont='ont/*.fastq.gz'
+
+# give full paths or URLs
+nextflow run pradosj/amr-tools --db.prefix= --db.org_db=https://example.org/org_db.tar.gz --db.checkm2=/data/checkm2 --db.amrfinderplus=/data/amrfinderplus --reads.ont='ont/*.fastq.gz'
 ```
 
-An archive is extracted once (cached by `-resume`). A database folder is used as is: to update a database, delete its
-folder (or give another `--db.<name>`) to build it again. A missing folder given elsewhere than in the output folder
-is built, but saved to `<output dir>/db/<name>`, not to the given path.
+An archive is downloaded and extracted once (cached by `-resume`). To update the frozen databases, build them with
+`wf/db`, upload the archives in a new folder (never replace published archives) and change `db.prefix`. A database
+folder is used as is; a missing folder is built, but saved to `<output dir>/db/<name>`, not to the given path.
 
 ## HPC
 
@@ -112,7 +118,7 @@ The output folder `results` has the following organization:
 
  - `results/reports`: Folder containing final reports (`multitable.xlsx`, `multitable_genomes.tsv`, `multitable_contigs.tsv`, ...), with the annotations and the QC metrics of the genomes (CheckM2, reads alignments and depths, topology of the contigs)
 
- - `results/db`: databases built by the run (`checkm2/`, `org_db/`, `amrfinderplus/`), found by the next runs with the default `--db.<name>`
+ - `results/db`: databases built by the run (`checkm2/`, `org_db/`, `amrfinderplus/`), when a `--db.<name>` folder is missing
  
  - `results/genomes`: FASTA of the genomes (assembled or given) (`<sample>__<assembler>.fasta`), their info folder (`<sample>__<assembler>.info/`: `assembler.json`, `{ "strategy": "<strategy>", "args": { "<tool>": "<args>", ... } }`, and `topology.json`, the topology of the contigs given by the assembler, `[ { "contig_id": "<contig>", "topology": "circular" | "linear" } ]`, a contig missing when its topology is unknown, empty for spades; for the given genomes, the files of the info folder given by --genomes.info or the genome_info column; and `qc.json` (and `qc.rds`, the same list for R), the QC results: statistics of the genome, its contigs (length, GC, depth, topology), the reads alignments and CheckM2; and `amr.rds`, the AMR results of the genome), the assembler folder with `--verbose` (`.output`)
 

@@ -10,17 +10,17 @@ include { INPUT_SAMPLES; asIdPath } from './subworkflows/input/main.nf'
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
 
-// The databases of the pipeline (params.db): each one a folder (used when it exists, built otherwise), or a tar archive of
-// its content (path or URL). Fields are nullable: a partial override replaces the record, so the code falls back to the
-// defaults (results/db/<name>).
+// The databases of the pipeline (params.db, set in conf/db.config): each one read from <prefix><name>, a folder (used when it
+// exists, built otherwise) or a tar archive of its content (path or URL); by default the frozen archives of wf/db
 record DbParams {
-	amrfinderplus: String?    // AMRFinderPlus database (default: results/db/amrfinderplus)
+	prefix: String?           // added before each database (default: the base URL of the frozen archives, ending with /)
+	amrfinderplus: String?    // AMRFinderPlus database (default: amrfinderplus.tar.gz)
 }
 
 // FASTA files of the plasmids to compare (one plasmid per file, all forming the set --name), their rotation, PLASMID_LINEAGE
 // and AMR_ANNOT options
 params {
-	db: DbParams = record(amrfinderplus: 'results/db/amrfinderplus')    // AMRFinderPlus database: a folder (built when missing), or a tar archive of it (path or URL)
+	db: DbParams    // the databases (set in conf/db.config: <db.prefix><db.name>)
 	fasta: String
 	name: String = 'plasmids'
 	no_rotation: Boolean = false    // do not rotate the plasmids before the analysis
@@ -63,7 +63,7 @@ workflow {
 		lineage_input_ch = rotated_ch.map({ r -> record(meta: r.meta, fasta: r.path) })
 	}
 
-	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : params.db?.amrfinderplus ?: 'results/db/amrfinderplus')    // no orgfinder in PLASMID_LINEAGE
+	def amrfinder_db = DB_AMRFINDER(params.amr?.amrfinderplus?.skip ? null : "${params.db?.prefix ?: ''}${params.db?.amrfinderplus}")    // no orgfinder in PLASMID_LINEAGE
 	def lineage = PLASMID_LINEAGE(params.lineage, params.amr, amrfinder_db.map({ d -> d?.dir }), params.name, lineage_input_ch)
 
 	publish:
